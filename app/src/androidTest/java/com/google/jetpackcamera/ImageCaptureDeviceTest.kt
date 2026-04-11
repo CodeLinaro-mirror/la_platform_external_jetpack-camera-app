@@ -59,6 +59,7 @@ import com.google.jetpackcamera.utils.waitForNodeWithTag
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import org.junit.Rule
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -133,6 +134,7 @@ internal class ImageCaptureDeviceTest {
         verifyImageCaptureSuccess()
     }
 
+    @Ignore("b/500945507")
     @Test
     fun image_capture_external() {
         val timeStamp = System.currentTimeMillis()

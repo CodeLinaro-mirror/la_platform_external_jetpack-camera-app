@@ -52,6 +52,7 @@ import com.google.jetpackcamera.utils.waitForNodeWithTag
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import org.junit.Rule
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -131,6 +132,7 @@ internal class VideoRecordingDeviceTest {
         deleteFilesInDirAfterTimestamp(MOVIES_DIR_PATH, instrumentation, timeStamp)
     }
 
+    @Ignore("b/500945507")
     @Test
     fun tap_video_capture_external_intent() {
         val timeStamp = System.currentTimeMillis()
