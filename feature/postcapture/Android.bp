@@ -13,7 +13,6 @@ android_library {
     static_libs: [
         "androidx.compose.runtime_runtime",
         "androidx.compose.material3_material3",
-        "androidx.compose.material_material-icons-extended",
         "androidx.compose.ui_ui-tooling-preview",
         "androidx.hilt_hilt-navigation-compose",
         "androidx.compose.ui_ui-tooling",
