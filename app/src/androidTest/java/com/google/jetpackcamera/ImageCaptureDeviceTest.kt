@@ -34,7 +34,6 @@ import com.google.jetpackcamera.ui.components.capture.CAPTURE_BUTTON
 import com.google.jetpackcamera.ui.components.capture.IMAGE_CAPTURE_FAILURE_TAG
 import com.google.jetpackcamera.ui.components.capture.IMAGE_CAPTURE_SUCCESS_TAG
 import com.google.jetpackcamera.ui.components.capture.VIDEO_CAPTURE_EXTERNAL_UNSUPPORTED_TAG
-import com.google.jetpackcamera.utils.APP_START_TIMEOUT_MILLIS
 import com.google.jetpackcamera.utils.CacheParam
 import com.google.jetpackcamera.utils.FILE_PREFIX
 import com.google.jetpackcamera.utils.IMAGE_CAPTURE_TIMEOUT_MILLIS
@@ -55,11 +54,11 @@ import com.google.jetpackcamera.utils.getTestUri
 import com.google.jetpackcamera.utils.longClickForVideoRecording
 import com.google.jetpackcamera.utils.runMainActivityMediaStoreAutoDeleteScenarioTest
 import com.google.jetpackcamera.utils.runMainActivityScenarioTestForResult
+import com.google.jetpackcamera.utils.waitForCaptureButton
 import com.google.jetpackcamera.utils.waitForNodeWithTag
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import org.junit.Rule
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -88,9 +87,7 @@ internal class ImageCaptureDeviceTest {
         extras = cacheParam.extras
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
             .assertExists()
@@ -108,9 +105,7 @@ internal class ImageCaptureDeviceTest {
 
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP)
 
@@ -126,15 +121,12 @@ internal class ImageCaptureDeviceTest {
 
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
         uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN)
 
         verifyImageCaptureSuccess()
     }
 
-    @Ignore("b/500945507")
     @Test
     fun image_capture_external() {
         val timeStamp = System.currentTimeMillis()
@@ -145,9 +137,7 @@ internal class ImageCaptureDeviceTest {
                 extras = cacheParam.extras
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
                 composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
                     .assertExists()
@@ -172,9 +162,7 @@ internal class ImageCaptureDeviceTest {
 
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
                 composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
                     .assertExists()
@@ -201,9 +189,7 @@ internal class ImageCaptureDeviceTest {
 
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
                 composeTestRule.longClickForVideoRecording()
 
@@ -235,9 +221,7 @@ internal class ImageCaptureDeviceTest {
                 extras = cacheParam.extras
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 repeat(2) {
                     clickCaptureAndWaitUntilMessageDisappears(
                         IMAGE_CAPTURE_TIMEOUT_MILLIS,
@@ -265,9 +249,7 @@ internal class ImageCaptureDeviceTest {
 
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 repeat(2) {
                     clickCaptureAndWaitUntilMessageDisappears(
                         IMAGE_CAPTURE_TIMEOUT_MILLIS,
@@ -291,9 +273,7 @@ internal class ImageCaptureDeviceTest {
 
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 uiDevice.pressBack()
             }
         Truth.assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
@@ -315,9 +295,7 @@ internal class ImageCaptureDeviceTest {
 
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 clickCaptureAndWaitUntilMessageDisappears(
                     IMAGE_CAPTURE_TIMEOUT_MILLIS,
                     IMAGE_CAPTURE_FAILURE_TAG
