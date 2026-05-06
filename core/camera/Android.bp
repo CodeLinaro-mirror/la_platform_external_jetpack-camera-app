@@ -9,7 +9,8 @@ android_library {
     srcs: ["src/main/**/*.kt"],
     static_libs: [
         "androidx.concurrent_concurrent-futures-ktx",
-        "hilt_android",
+        "androidx.core_core-ktx",
+        "jsr330",
         "androidx.camera_camera-core",
         "androidx.camera_camera-video",
         "androidx.camera_camera-camera2",
