@@ -14,7 +14,6 @@ android_library {
         "jetpack-camera-app_core_model",
         "jetpack-camera-app_data_media",
         "jetpack-camera-app_ui_uistate",
-        "jetpack-camera-app_ui_uistateadapter",
     ],
     sdk_version: "34",
     min_sdk_version: "23",
