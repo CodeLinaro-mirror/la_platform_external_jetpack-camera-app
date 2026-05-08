@@ -36,7 +36,6 @@ rootProject.name = "Jetpack Camera"
 include(":app")
 include(":feature:preview")
 include(":core:camera")
-include(":data:camera")
 include(":core:camera:testing")
 include(":core:camera:low-light")
 include(":core:camera:low-light-playservices")

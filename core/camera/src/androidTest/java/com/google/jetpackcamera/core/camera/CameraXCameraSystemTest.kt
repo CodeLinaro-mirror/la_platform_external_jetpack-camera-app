@@ -39,6 +39,9 @@ import com.google.jetpackcamera.model.Illuminant
 import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.model.SaveLocation
 import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.settings.ConstraintsRepository
+import com.google.jetpackcamera.settings.SettableConstraintsRepository
+import com.google.jetpackcamera.settings.SettableConstraintsRepositoryImpl
 import com.google.jetpackcamera.settings.model.CameraAppSettings
 import com.google.jetpackcamera.settings.model.DEFAULT_CAMERA_APP_SETTINGS
 import com.google.jetpackcamera.settings.model.forCurrentLens
@@ -248,11 +251,13 @@ class CameraXCameraSystemTest {
         captureMode: CaptureMode? = null
     ) {
         // Arrange.
+        val constraintsRepository = SettableConstraintsRepositoryImpl()
         val cameraSystem = createAndInitCameraXCameraSystem(
-            appSettings = CameraAppSettings(stabilizationMode = StabilizationMode.OFF)
+            appSettings = CameraAppSettings(stabilizationMode = StabilizationMode.OFF),
+            constraintsRepository = constraintsRepository
         )
         val cameraConstraints =
-            cameraSystem.getSystemConstraints().value?.forCurrentLens(
+            constraintsRepository.systemConstraints.value?.forCurrentLens(
                 DEFAULT_CAMERA_APP_SETTINGS
             )
         assume().withMessage("Stabilisation $stabilizationMode not supported, skip the test.")
@@ -297,13 +302,13 @@ class CameraXCameraSystemTest {
     fun recordVideoWithFlashModeOn_shouldEnableTorch(): Unit = runBlocking {
         // Arrange.
         val lensFacing = LensFacing.BACK
-        val cameraSystem = createAndInitCameraXCameraSystem()
-        cameraSystem.startCameraAndWaitUntilRunning()
-        val hasFlashUnit = cameraSystem.getSystemConstraints().value?.perLensConstraints?.get(
-            lensFacing
-        )?.supportedIlluminants?.contains(Illuminant.FLASH_UNIT) == true
+        val constraintsRepository = SettableConstraintsRepositoryImpl()
+        val cameraSystem = createAndInitCameraXCameraSystem(
+            constraintsRepository = constraintsRepository
+        )
         assume().withMessage("No flash unit, skip the test.")
-            .that(hasFlashUnit).isTrue()
+            .that(constraintsRepository.hasFlashUnit(lensFacing)).isTrue()
+        cameraSystem.startCameraAndWaitUntilRunning()
 
         // Arrange: Create a ReceiveChannel to observe the torch enabled state.
         val torchEnabled: ReceiveChannel<Boolean> = cameraSystem.getCurrentCameraState()
@@ -341,11 +346,13 @@ class CameraXCameraSystemTest {
 
     private suspend fun createAndInitCameraXCameraSystem(
         appSettings: CameraAppSettings = DEFAULT_CAMERA_APP_SETTINGS,
+        constraintsRepository: SettableConstraintsRepository = SettableConstraintsRepositoryImpl(),
         fakeImagePostProcessor: FakeImagePostProcessor? = null
     ) = CameraXCameraSystem(
         application = application,
         defaultDispatcher = Dispatchers.Default,
         iODispatcher = Dispatchers.IO,
+        constraintsRepository = constraintsRepository,
         availabilityCheckers = emptyMap(),
         effectProviders = emptyMap(),
         imagePostProcessors = getFakePostProcessorMap(fakeImagePostProcessor),
@@ -420,6 +427,10 @@ class CameraXCameraSystemTest {
         assertWithMessage("Camera timed out while starting.").that(cameraStarted).isTrue()
         instrumentation.waitForIdleSync()
     }
+
+    private suspend fun ConstraintsRepository.hasFlashUnit(lensFacing: LensFacing): Boolean =
+        Illuminant.FLASH_UNIT in
+            systemConstraints.first()!!.perLensConstraints[lensFacing]!!.supportedIlluminants
 
     private fun deleteFiles(uris: Set<Uri>) {
         for (uri in uris) {
