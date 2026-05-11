@@ -17,7 +17,6 @@ android_library {
         "androidx.compose.ui_ui-tooling-preview",
         "hilt_android",
         "androidx.hilt_hilt-navigation-compose",
-        "androidx.compose.ui_ui-tooling",
         "androidx.camera_camera-compose",
         "androidx.camera_camera-core",
         "androidx.camera_camera-viewfinder",

@@ -13,11 +13,9 @@ android_library {
     static_libs: [
         "accompanist-permissions",
         "androidx.compose.material3_material3",
-        "androidx.compose.material_material-icons-core",
         "androidx.compose.runtime_runtime",
         "androidx.compose.ui_ui-tooling-preview",
         "hilt_android",
-        "androidx.compose.ui_ui-tooling",
         "kotlinx_coroutines_guava",
         "androidx.datastore_datastore",
         "libprotobuf-java-lite",
@@ -30,4 +28,3 @@ android_library {
     min_sdk_version: "23",
     manifest: "src/main/AndroidManifest.xml",
 }
-

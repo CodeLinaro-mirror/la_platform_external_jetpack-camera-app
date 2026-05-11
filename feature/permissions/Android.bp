@@ -15,7 +15,6 @@ android_library {
         "androidx.compose.material3_material3",
         "androidx.compose.runtime_runtime",
         "androidx.compose.ui_ui-tooling-preview",
-        "androidx.compose.ui_ui-tooling",
         "androidx.core_core",
         "androidx.navigation_navigation-compose",
         "androidx.hilt_hilt-navigation-compose",

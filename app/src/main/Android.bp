@@ -10,7 +10,6 @@ java_defaults {
         "accompanist-permissions",
         "androidx.compose.material3_material3",
         "androidx.compose.ui_ui-tooling-preview",
-        "androidx.compose.ui_ui-tooling",
         "androidx.lifecycle_lifecycle-viewmodel-compose",
         "androidx.activity_activity-compose",
         "androidx.core_core-ktx",
