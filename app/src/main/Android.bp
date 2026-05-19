@@ -19,6 +19,7 @@ java_defaults {
         "androidx.compose.runtime_runtime",
         "jetpack-camera-app_core_model",
         "jetpack-camera-app_data_settings",
+        "jetpack-camera-app_data_camera",
         "jetpack-camera-app_feature_permissions",
         "jetpack-camera-app_feature_preview",
         "jetpack-camera-app_feature_settings",
