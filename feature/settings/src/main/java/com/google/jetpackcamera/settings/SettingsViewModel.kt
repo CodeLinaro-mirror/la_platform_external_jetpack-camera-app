@@ -22,24 +22,25 @@ import androidx.lifecycle.viewModelScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.MultiplePermissionsState
 import com.google.accompanist.permissions.isGranted
+import com.google.jetpackcamera.model.AspectRatio
+import com.google.jetpackcamera.model.DarkMode
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.LensFacing
+import com.google.jetpackcamera.model.LowLightBoostPriority
+import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
+import com.google.jetpackcamera.model.TARGET_FPS_15
+import com.google.jetpackcamera.model.TARGET_FPS_30
+import com.google.jetpackcamera.model.TARGET_FPS_60
+import com.google.jetpackcamera.model.TARGET_FPS_AUTO
+import com.google.jetpackcamera.model.VideoQuality
 import com.google.jetpackcamera.settings.DisabledRationale.DeviceUnsupportedRationale
 import com.google.jetpackcamera.settings.DisabledRationale.FpsUnsupportedRationale
 import com.google.jetpackcamera.settings.DisabledRationale.StabilizationUnsupportedRationale
-import com.google.jetpackcamera.settings.model.AspectRatio
 import com.google.jetpackcamera.settings.model.CameraAppSettings
 import com.google.jetpackcamera.settings.model.CameraConstraints
-import com.google.jetpackcamera.settings.model.CameraConstraints.Companion.FPS_15
-import com.google.jetpackcamera.settings.model.CameraConstraints.Companion.FPS_30
-import com.google.jetpackcamera.settings.model.CameraConstraints.Companion.FPS_60
-import com.google.jetpackcamera.settings.model.CameraConstraints.Companion.FPS_AUTO
-import com.google.jetpackcamera.settings.model.DarkMode
-import com.google.jetpackcamera.settings.model.DynamicRange
-import com.google.jetpackcamera.settings.model.FlashMode
-import com.google.jetpackcamera.settings.model.LensFacing
-import com.google.jetpackcamera.settings.model.StabilizationMode
-import com.google.jetpackcamera.settings.model.StreamConfig
-import com.google.jetpackcamera.settings.model.SystemConstraints
-import com.google.jetpackcamera.settings.model.VideoQuality
+import com.google.jetpackcamera.settings.model.CameraSystemConstraints
 import com.google.jetpackcamera.settings.model.forCurrentLens
 import com.google.jetpackcamera.settings.model.forDevice
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,7 +55,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "SettingsViewModel"
-private val fpsOptions = setOf(FPS_15, FPS_30, FPS_60)
+private val fpsOptions = setOf(TARGET_FPS_15, TARGET_FPS_30, TARGET_FPS_60)
 
 /**
  * [ViewModel] for [SettingsScreen].
@@ -88,7 +89,10 @@ class SettingsViewModel @Inject constructor(
                 fpsUiState = getFpsUiState(constraints, updatedSettings),
                 lensFlipUiState = getLensFlipUiState(constraints, updatedSettings),
                 stabilizationUiState = getStabilizationUiState(constraints, updatedSettings),
-                videoQualityUiState = getVideoQualityUiState(constraints, updatedSettings)
+                videoQualityUiState = getVideoQualityUiState(constraints, updatedSettings),
+                lowLightBoostPriorityUiState = LowLightBoostPriorityUiState.Enabled(
+                    updatedSettings.lowLightBoostPriority
+                )
             )
         }.stateIn(
             scope = viewModelScope,
@@ -104,7 +108,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun getFlashUiState(
         cameraAppSettings: CameraAppSettings,
-        constraints: SystemConstraints
+        constraints: CameraSystemConstraints
     ): FlashUiState {
         val currentSupportedFlashModes =
             constraints.forCurrentLens(cameraAppSettings)?.supportedFlashModes ?: emptySet()
@@ -115,14 +119,14 @@ class SettingsViewModel @Inject constructor(
         val deviceSupportedFlashModes: Set<FlashMode> = constraints.forDevice(
             CameraConstraints::supportedFlashModes
         )
-        // disable entire setting when:git status
+        // disable entire setting when:
         //  device only supports off... device unsupported rationale
         //  lens only supports off... lens unsupported rationale
         if (deviceSupportedFlashModes == setOf(FlashMode.OFF)) {
             return FlashUiState.Disabled(
                 DeviceUnsupportedRationale(R.string.flash_rationale_prefix)
             )
-        } else if (deviceSupportedFlashModes == setOf(FlashMode.OFF)) {
+        } else if (currentSupportedFlashModes == setOf(FlashMode.OFF)) {
             return FlashUiState.Disabled(
                 getLensUnsupportedRationale(
                     cameraAppSettings.cameraLensFacing,
@@ -170,7 +174,7 @@ class SettingsViewModel @Inject constructor(
                     DeviceUnsupportedRationale(R.string.flash_llb_rationale_prefix)
                 )
             } // llb unsupported above 30fps
-            else if (cameraAppSettings.targetFrameRate > FPS_30) {
+            else if (cameraAppSettings.targetFrameRate > TARGET_FPS_30) {
                 SingleSelectableState.Disabled(
                     FpsUnsupportedRationale(
                         R.string.flash_llb_rationale_prefix,
@@ -223,7 +227,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun getStabilizationUiState(
-        systemConstraints: SystemConstraints,
+        systemConstraints: CameraSystemConstraints,
         cameraAppSettings: CameraAppSettings
     ): StabilizationUiState {
         val deviceStabilizations: Set<StabilizationMode> =
@@ -366,7 +370,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun getVideoQualityUiState(
-        systemConstraints: SystemConstraints,
+        systemConstraints: CameraSystemConstraints,
         cameraAppSettings: CameraAppSettings
     ): VideoQualityUiState {
         val cameraConstraints = systemConstraints.forCurrentLens(cameraAppSettings)
@@ -425,12 +429,12 @@ class SettingsViewModel @Inject constructor(
      * support the other settings
      * */
     private fun getLensFlipUiState(
-        systemConstraints: SystemConstraints,
+        systemConstraints: CameraSystemConstraints,
         currentSettings: CameraAppSettings
     ): FlipLensUiState {
         // if there is only one lens, stop here
         if (!with(systemConstraints.availableLenses) {
-                size > 1 && contains(com.google.jetpackcamera.settings.model.LensFacing.FRONT)
+                size > 1 && contains(LensFacing.FRONT)
             }
         ) {
             return FlipLensUiState.Disabled(
@@ -456,7 +460,7 @@ class SettingsViewModel @Inject constructor(
         // make sure all current settings wont break constraint when changing new default lens
 
         // if new lens won't support current fps
-        if (currentSettings.targetFrameRate != FPS_AUTO &&
+        if (currentSettings.targetFrameRate != TARGET_FPS_AUTO &&
             !newLensConstraints.supportedFixedFrameRates
                 .contains(currentSettings.targetFrameRate)
         ) {
@@ -509,7 +513,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun getFpsUiState(
-        systemConstraints: SystemConstraints,
+        systemConstraints: CameraSystemConstraints,
         cameraAppSettings: CameraAppSettings
     ): FpsUiState {
         val optionConstraintRationale: MutableMap<Int, SingleSelectableState> = mutableMapOf()
@@ -553,9 +557,9 @@ class SettingsViewModel @Inject constructor(
         return FpsUiState.Enabled(
             currentSelection = cameraAppSettings.targetFrameRate,
             fpsAutoState = SingleSelectableState.Selectable,
-            fpsFifteenState = optionConstraintRationale[FPS_15]!!,
-            fpsThirtyState = optionConstraintRationale[FPS_30]!!,
-            fpsSixtyState = optionConstraintRationale[FPS_60]!!
+            fpsFifteenState = optionConstraintRationale[TARGET_FPS_15]!!,
+            fpsThirtyState = optionConstraintRationale[TARGET_FPS_30]!!,
+            fpsSixtyState = optionConstraintRationale[TARGET_FPS_60]!!
         )
     }
 
@@ -642,6 +646,13 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.updateStreamConfig(streamConfig)
             Log.d(TAG, "set default capture mode: $streamConfig")
+        }
+    }
+
+    fun setLowLightBoostPriority(lowLightBoostPriority: LowLightBoostPriority) {
+        viewModelScope.launch {
+            settingsRepository.updateLowLightBoostPriority(lowLightBoostPriority)
+            Log.d(TAG, "set low light boost priority: $lowLightBoostPriority")
         }
     }
 

@@ -15,29 +15,28 @@
  */
 package com.google.jetpackcamera.settings
 
+import com.google.jetpackcamera.model.AspectRatio
+import com.google.jetpackcamera.model.DarkMode
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.LensFacing
+import com.google.jetpackcamera.model.LowLightBoostPriority
+import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
+import com.google.jetpackcamera.model.UNLIMITED_VIDEO_DURATION
+import com.google.jetpackcamera.model.VideoQuality
 import com.google.jetpackcamera.settings.DisabledRationale.DeviceUnsupportedRationale
 import com.google.jetpackcamera.settings.DisabledRationale.LensUnsupportedRationale
-import com.google.jetpackcamera.settings.model.AspectRatio
 import com.google.jetpackcamera.settings.model.DEFAULT_CAMERA_APP_SETTINGS
-import com.google.jetpackcamera.settings.model.DarkMode
-import com.google.jetpackcamera.settings.model.FlashMode
-import com.google.jetpackcamera.settings.model.LensFacing
-import com.google.jetpackcamera.settings.model.StabilizationMode
-import com.google.jetpackcamera.settings.model.StreamConfig
-import com.google.jetpackcamera.settings.model.VideoQuality
 import com.google.jetpackcamera.settings.ui.DEVICE_UNSUPPORTED_TAG
 import com.google.jetpackcamera.settings.ui.FPS_UNSUPPORTED_TAG
 import com.google.jetpackcamera.settings.ui.LENS_UNSUPPORTED_TAG
 import com.google.jetpackcamera.settings.ui.PERMISSION_RECORD_AUDIO_NOT_GRANTED_TAG
 import com.google.jetpackcamera.settings.ui.STABILIZATION_UNSUPPORTED_TAG
 import com.google.jetpackcamera.settings.ui.VIDEO_QUALITY_UNSUPPORTED_TAG
-
-// seconds duration in millis
-const val UNLIMITED_VIDEO_DURATION = 0L
-const val FIVE_SECONDS_DURATION = 5_000L
-const val TEN_SECONDS_DURATION = 10_000L
-const val THIRTY_SECONDS_DURATION = 30_000L
-const val SIXTY_SECONDS_DURATION = 60_000L
+internal const val FIVE_SECONDS_DURATION = 5_000L
+internal const val TEN_SECONDS_DURATION = 10_000L
+internal const val THIRTY_SECONDS_DURATION = 30_000L
+internal const val SIXTY_SECONDS_DURATION = 60_000L
 
 /**
  * Defines the current state of the [SettingsScreen].
@@ -54,7 +53,8 @@ sealed interface SettingsUiState {
         val stabilizationUiState: StabilizationUiState,
         val maxVideoDurationUiState: MaxVideoDurationUiState.Enabled,
         val videoQualityUiState: VideoQualityUiState,
-        val audioUiState: AudioUiState
+        val audioUiState: AudioUiState,
+        val lowLightBoostPriorityUiState: LowLightBoostPriorityUiState
     ) : SettingsUiState
 }
 
@@ -208,6 +208,15 @@ sealed interface FlashUiState {
     data class Disabled(val disabledRationale: DisabledRationale) : FlashUiState
 }
 
+sealed interface LowLightBoostPriorityUiState {
+    data class Enabled(
+        val currentLowLightBoostPriority: LowLightBoostPriority,
+        val additionalContext: String = ""
+    ) : LowLightBoostPriorityUiState
+
+    data class Disabled(val disabledRationale: DisabledRationale) : LowLightBoostPriorityUiState
+}
+
 // ////////////////////////////////////////////////////////////
 //
 // Settings that DON'T currently depend on constraints
@@ -258,7 +267,7 @@ sealed interface VideoQualityUiState {
 
 /**
  * Settings Ui State for testing, based on Typical System Constraints.
- * @see[com.google.jetpackcamera.settings.model.SystemConstraints]
+ * @see[com.google.jetpackcamera.settings.model.CameraSystemConstraints]
  */
 val TYPICAL_SETTINGS_UISTATE = SettingsUiState.Enabled(
     aspectRatioUiState = AspectRatioUiState.Enabled(DEFAULT_CAMERA_APP_SETTINGS.aspectRatio),
@@ -295,5 +304,8 @@ val TYPICAL_SETTINGS_UISTATE = SettingsUiState.Enabled(
     ),
     videoQualityUiState = VideoQualityUiState.Disabled(
         DisabledRationale.VideoQualityUnsupportedRationale(R.string.video_quality_rationale_prefix)
+    ),
+    lowLightBoostPriorityUiState = LowLightBoostPriorityUiState.Enabled(
+        DEFAULT_CAMERA_APP_SETTINGS.lowLightBoostPriority
     )
 )

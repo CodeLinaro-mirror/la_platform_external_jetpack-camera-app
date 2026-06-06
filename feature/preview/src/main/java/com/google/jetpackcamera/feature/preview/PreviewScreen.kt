@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,22 +15,25 @@
  */
 package com.google.jetpackcamera.feature.preview
 
-import android.annotation.SuppressLint
-import android.content.ContentResolver
-import android.net.Uri
+import android.Manifest
 import android.os.Build
 import android.util.Log
+import android.util.Range
 import androidx.camera.core.SurfaceRequest
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -38,8 +41,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,31 +62,61 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionState
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.google.jetpackcamera.core.camera.InitialRecordingSettings
 import com.google.jetpackcamera.core.camera.VideoRecordingState
-import com.google.jetpackcamera.feature.preview.quicksettings.QuickSettingsScreenOverlay
-import com.google.jetpackcamera.feature.preview.ui.CameraControlsOverlay
-import com.google.jetpackcamera.feature.preview.ui.PreviewDisplay
-import com.google.jetpackcamera.feature.preview.ui.ScreenFlashScreen
-import com.google.jetpackcamera.feature.preview.ui.TestableSnackbar
-import com.google.jetpackcamera.feature.preview.ui.TestableToast
-import com.google.jetpackcamera.feature.preview.ui.ZoomLevelDisplayState
-import com.google.jetpackcamera.feature.preview.ui.debouncedOrientationFlow
-import com.google.jetpackcamera.feature.preview.ui.debug.DebugOverlayComponent
-import com.google.jetpackcamera.settings.model.AspectRatio
-import com.google.jetpackcamera.settings.model.CameraZoomRatio
-import com.google.jetpackcamera.settings.model.CaptureMode
-import com.google.jetpackcamera.settings.model.ConcurrentCameraMode
-import com.google.jetpackcamera.settings.model.DEFAULT_CAMERA_APP_SETTINGS
-import com.google.jetpackcamera.settings.model.DebugSettings
-import com.google.jetpackcamera.settings.model.DynamicRange
-import com.google.jetpackcamera.settings.model.FlashMode
-import com.google.jetpackcamera.settings.model.ImageOutputFormat
-import com.google.jetpackcamera.settings.model.LensFacing
-import com.google.jetpackcamera.settings.model.StreamConfig
-import com.google.jetpackcamera.settings.model.TYPICAL_SYSTEM_CONSTRAINTS
-import com.google.jetpackcamera.ui.uistate.DisableRationale
+import com.google.jetpackcamera.model.CaptureEvent
+import com.google.jetpackcamera.model.CaptureMode
+import com.google.jetpackcamera.model.ExternalCaptureMode
+import com.google.jetpackcamera.model.ImageCaptureEvent
+import com.google.jetpackcamera.model.LensToZoom
+import com.google.jetpackcamera.model.VideoCaptureEvent
+import com.google.jetpackcamera.ui.components.capture.AmplitudeToggleButton
+import com.google.jetpackcamera.ui.components.capture.CAPTURE_MODE_TOGGLE_BUTTON
+import com.google.jetpackcamera.ui.components.capture.CaptureButton
+import com.google.jetpackcamera.ui.components.capture.CaptureModeToggleButton
+import com.google.jetpackcamera.ui.components.capture.ELAPSED_TIME_TAG
+import com.google.jetpackcamera.ui.components.capture.ElapsedTimeText
+import com.google.jetpackcamera.ui.components.capture.FLIP_CAMERA_BUTTON
+import com.google.jetpackcamera.ui.components.capture.FlipCameraButton
+import com.google.jetpackcamera.ui.components.capture.ImageWell
+import com.google.jetpackcamera.ui.components.capture.PauseResumeToggleButton
+import com.google.jetpackcamera.ui.components.capture.PreviewDisplay
+import com.google.jetpackcamera.ui.components.capture.PreviewLayout
+import com.google.jetpackcamera.ui.components.capture.R
+import com.google.jetpackcamera.ui.components.capture.ScreenFlashScreen
+import com.google.jetpackcamera.ui.components.capture.StabilizationIcon
+import com.google.jetpackcamera.ui.components.capture.TestableSnackbar
+import com.google.jetpackcamera.ui.components.capture.VIDEO_QUALITY_TAG
+import com.google.jetpackcamera.ui.components.capture.VideoQualityIcon
+import com.google.jetpackcamera.ui.components.capture.ZoomButtonRow
+import com.google.jetpackcamera.ui.components.capture.ZoomStateManager
+import com.google.jetpackcamera.ui.components.capture.debouncedOrientationFlow
+import com.google.jetpackcamera.ui.components.capture.debug.DebugOverlay
+import com.google.jetpackcamera.ui.components.capture.quicksettings.QuickSettingsBottomSheet
+import com.google.jetpackcamera.ui.components.capture.quicksettings.ui.FlashModeIndicator
+import com.google.jetpackcamera.ui.components.capture.quicksettings.ui.HdrIndicator
+import com.google.jetpackcamera.ui.components.capture.quicksettings.ui.ToggleQuickSettingsButton
+import com.google.jetpackcamera.ui.controller.CameraController
+import com.google.jetpackcamera.ui.controller.CaptureController
+import com.google.jetpackcamera.ui.controller.ImageWellController
+import com.google.jetpackcamera.ui.controller.ScreenFlashController
+import com.google.jetpackcamera.ui.controller.SnackBarController
+import com.google.jetpackcamera.ui.controller.debug.DebugController
+import com.google.jetpackcamera.ui.controller.quicksettings.QuickSettingsController
+import com.google.jetpackcamera.ui.uistate.SnackBarUiState
+import com.google.jetpackcamera.ui.uistate.capture.AudioUiState
+import com.google.jetpackcamera.ui.uistate.capture.CaptureButtonUiState
 import com.google.jetpackcamera.ui.uistate.capture.CaptureModeToggleUiState
+import com.google.jetpackcamera.ui.uistate.capture.DebugUiState
+import com.google.jetpackcamera.ui.uistate.capture.FlipLensUiState
+import com.google.jetpackcamera.ui.uistate.capture.ImageWellUiState
+import com.google.jetpackcamera.ui.uistate.capture.ScreenFlashUiState
+import com.google.jetpackcamera.ui.uistate.capture.ZoomControlUiState
+import com.google.jetpackcamera.ui.uistate.capture.ZoomUiState
+import com.google.jetpackcamera.ui.uistate.capture.compound.CaptureUiState
+import com.google.jetpackcamera.ui.uistate.capture.compound.QuickSettingsUiState
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.launch
 
 private const val TAG = "PreviewScreen"
 
@@ -92,37 +128,49 @@ private const val TAG = "PreviewScreen"
 fun PreviewScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToPostCapture: () -> Unit,
-    previewMode: PreviewMode,
-    debugSettings: DebugSettings,
+    onCaptureEvent: (CaptureEvent) -> Unit,
     modifier: Modifier = Modifier,
     onRequestWindowColorMode: (Int) -> Unit = {},
     onFirstFrameCaptureCompleted: () -> Unit = {},
-    viewModel: PreviewViewModel = hiltViewModel<PreviewViewModel, PreviewViewModel.Factory>
-        { factory -> factory.create(previewMode, debugSettings) }
+    viewModel: PreviewViewModel = hiltViewModel()
 ) {
     Log.d(TAG, "PreviewScreen")
 
-    val previewUiState: PreviewUiState by viewModel.previewUiState.collectAsState()
+    val captureUiState: CaptureUiState by viewModel.captureUiState.collectAsState()
+    val debugUiState: DebugUiState by viewModel.debugUiState.collectAsState()
+    val snackBarUiState: SnackBarUiState by viewModel.snackBarUiState.collectAsState()
 
-    val screenFlashUiState: ScreenFlash.ScreenFlashUiState
-        by viewModel.screenFlash.screenFlashUiState.collectAsState()
+    val screenFlashUiState =
+        (captureUiState as? CaptureUiState.Ready)?.screenFlashUiState ?: ScreenFlashUiState()
 
     val surfaceRequest: SurfaceRequest?
         by viewModel.surfaceRequest.collectAsState()
 
     LifecycleStartEffect(Unit) {
-        viewModel.startCamera()
+        viewModel.cameraController.startCamera()
         onStopOrDispose {
-            viewModel.stopCamera()
+            viewModel.cameraController.stopCamera()
+        }
+    }
+
+    val currentOnCaptureEvent by rememberUpdatedState(onCaptureEvent)
+    LaunchedEffect(Unit) {
+        for (event in viewModel.captureEvents) {
+            currentOnCaptureEvent(event)
+            if (event is ImageCaptureEvent.SingleImageCached ||
+                event is VideoCaptureEvent.VideoCached
+            ) {
+                onNavigateToPostCapture()
+            }
         }
     }
 
     if (Trace.isEnabled()) {
         LaunchedEffect(onFirstFrameCaptureCompleted) {
-            snapshotFlow { previewUiState }
+            snapshotFlow { captureUiState }
                 .transformWhile {
                     var continueCollecting = true
-                    (it as? PreviewUiState.Ready)?.let { ready ->
+                    (it as? CaptureUiState.Ready)?.let { ready ->
                         if (ready.sessionFirstFrameTimestamp > 0) {
                             emit(Unit)
                             continueCollecting = false
@@ -135,194 +183,379 @@ fun PreviewScreen(
         }
     }
 
-    when (val currentUiState = previewUiState) {
-        is PreviewUiState.NotReady -> LoadingScreen()
-        is PreviewUiState.Ready -> {
+    when (val currentUiState = captureUiState) {
+        is CaptureUiState.NotReady -> LoadingScreen()
+        is CaptureUiState.Ready -> {
+            var initialRecordingSettings by remember {
+                mutableStateOf<InitialRecordingSettings?>(
+                    null
+                )
+            }
+
             val context = LocalContext.current
             LaunchedEffect(Unit) {
-                debouncedOrientationFlow(context).collect(viewModel::setDisplayRotation)
+                debouncedOrientationFlow(context).collect(
+                    viewModel.cameraController::setDisplayRotation
+                )
+            }
+            val scope = rememberCoroutineScope()
+            val zoomStateManager = remember {
+                // the initialZoomLevel must be fetched from the settings, not the cameraState.
+                // since we want to reset the ZoomState on flip, the zoomstate of the cameraState
+                // may not yet be congruent with the settings
+
+                ZoomStateManager(
+                    initialZoomLevel = (
+                        currentUiState.zoomControlUiState as?
+                            ZoomControlUiState.Enabled
+                        )
+                        ?.initialZoomRatio
+                        ?: 1f,
+                    zoomRange = (currentUiState.zoomUiState as? ZoomUiState.Enabled)
+                        ?.primaryZoomRange
+                        ?: Range(1f, 1f),
+                    zoomController = viewModel.zoomController
+                )
+            }
+
+            LaunchedEffect(
+                (currentUiState.flipLensUiState as? FlipLensUiState.Available)
+                    ?.selectedLensFacing
+            ) {
+                zoomStateManager.onChangeLens(
+                    newInitialZoomLevel = (
+                        currentUiState.zoomControlUiState as?
+                            ZoomControlUiState.Enabled
+                        )
+                        ?.initialZoomRatio
+                        ?: 1f,
+                    newZoomRange = (currentUiState.zoomUiState as? ZoomUiState.Enabled)
+                        ?.primaryZoomRange
+                        ?: Range(1f, 1f)
+                )
+            }
+            // todo(kc) handle reset certain values after video recording is complete
+            LaunchedEffect(currentUiState.videoRecordingState) {
+                with(currentUiState.videoRecordingState) {
+                    when (this) {
+                        is VideoRecordingState.Starting -> {
+                            initialRecordingSettings = this.initialRecordingSettings
+                        }
+
+                        is VideoRecordingState.Inactive -> {
+                            initialRecordingSettings?.let {
+                                val oldPrimaryLensFacing = it.lensFacing
+                                val oldZoomRatios = it.zoomRatios
+                                val oldAudioEnabled = it.isAudioEnabled
+                                Log.d(TAG, "reset pre recording settings")
+                                viewModel.captureController.setAudioEnabled(oldAudioEnabled)
+                                viewModel.quickSettingsController.setLensFacing(
+                                    oldPrimaryLensFacing
+                                )
+                                zoomStateManager.apply {
+                                    absoluteZoom(
+                                        targetZoomLevel = oldZoomRatios[oldPrimaryLensFacing] ?: 1f,
+                                        lensToZoom = LensToZoom.PRIMARY
+                                    )
+                                    absoluteZoom(
+                                        targetZoomLevel = oldZoomRatios[oldPrimaryLensFacing.flip()]
+                                            ?: 1f,
+                                        lensToZoom = LensToZoom.SECONDARY
+                                    )
+                                }
+                            }
+                            initialRecordingSettings = null
+                        }
+
+                        is VideoRecordingState.Active -> {}
+                    }
+                }
             }
 
             ContentScreen(
                 modifier = modifier,
-                previewUiState = currentUiState,
+                captureUiState = currentUiState,
                 screenFlashUiState = screenFlashUiState,
                 surfaceRequest = surfaceRequest,
                 onNavigateToSettings = onNavigateToSettings,
-                onClearUiScreenBrightness = viewModel.screenFlash::setClearUiScreenBrightness,
-                onSetLensFacing = viewModel::setLensFacing,
-                onTapToFocus = viewModel::tapToFocus,
-                onChangeZoomRatio = viewModel::changeZoomRatio,
-                onSetCaptureMode = viewModel::setCaptureMode,
-                onChangeFlash = viewModel::setFlash,
-                onChangeAspectRatio = viewModel::setAspectRatio,
-                onSetStreamConfig = viewModel::setStreamConfig,
-                onChangeDynamicRange = viewModel::setDynamicRange,
-                onChangeConcurrentCameraMode = viewModel::setConcurrentCameraMode,
-                onChangeImageFormat = viewModel::setImageFormat,
-                onDisabledCaptureMode = viewModel::enqueueDisabledHdrToggleSnackBar,
-                onToggleQuickSettings = viewModel::toggleQuickSettings,
-                onToggleDebugOverlay = viewModel::toggleDebugOverlay,
-                onSetPause = viewModel::setPaused,
-                onSetAudioEnabled = viewModel::setAudioEnabled,
-                onCaptureImageWithUri = viewModel::captureImageWithUri,
-                onStartVideoRecording = viewModel::startVideoRecording,
-                onStopVideoRecording = viewModel::stopVideoRecording,
-                onLockVideoRecording = viewModel::setLockedRecording,
-                onToastShown = viewModel::onToastShown,
+
+                onAbsoluteZoom = { zoomRatio: Float, lensToZoom: LensToZoom ->
+                    scope.launch {
+                        zoomStateManager.absoluteZoom(
+                            zoomRatio,
+                            lensToZoom
+                        )
+                    }
+                },
+                onScaleZoom = { zoomRatio: Float, lensToZoom: LensToZoom ->
+                    scope.launch {
+                        zoomStateManager.scaleZoom(
+                            zoomRatio,
+                            lensToZoom
+                        )
+                    }
+                },
+                onAnimateZoom = { zoomRatio: Float, lensToZoom: LensToZoom ->
+                    scope.launch {
+                        zoomStateManager.animatedZoom(
+                            targetZoomLevel = zoomRatio,
+                            lensToZoom = lensToZoom
+                        )
+                    }
+                },
+                onIncrementZoom = { zoomRatio: Float, lensToZoom: LensToZoom ->
+                    scope.launch {
+                        zoomStateManager.incrementZoom(
+                            zoomRatio,
+                            lensToZoom
+                        )
+                    }
+                },
                 onRequestWindowColorMode = onRequestWindowColorMode,
-                onSnackBarResult = viewModel::onSnackBarResult,
-                isDebugMode = debugSettings.isDebugModeEnabled,
-                onImageWellClick = onNavigateToPostCapture
+                onNavigatePostCapture = onNavigateToPostCapture,
+                debugUiState = debugUiState,
+                snackBarUiState = snackBarUiState,
+                debugController = viewModel.debugController,
+                snackBarController = viewModel.snackBarController,
+                quickSettingsController = viewModel.quickSettingsController,
+                captureController = viewModel.captureController,
+                imageWellController = viewModel.imageWellController,
+                cameraController = viewModel.cameraController,
+                screenFlashController = viewModel.screenFlashController
             )
             val readStoragePermission: PermissionState = rememberPermissionState(
-                android.Manifest.permission.READ_EXTERNAL_STORAGE
+                Manifest.permission.READ_EXTERNAL_STORAGE
             )
 
             LaunchedEffect(readStoragePermission.status) {
                 if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P ||
                     readStoragePermission.status.isGranted
                 ) {
-                    viewModel.updateLastCapturedMedia()
+                    viewModel.imageWellController.updateLastCapturedMedia()
                 }
             }
         }
     }
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContentScreen(
-    previewUiState: PreviewUiState.Ready,
-    screenFlashUiState: ScreenFlash.ScreenFlashUiState,
+    captureUiState: CaptureUiState.Ready,
+    screenFlashUiState: ScreenFlashUiState,
     surfaceRequest: SurfaceRequest?,
     modifier: Modifier = Modifier,
     onNavigateToSettings: () -> Unit = {},
-    onClearUiScreenBrightness: (Float) -> Unit = {},
-    onSetCaptureMode: (CaptureMode) -> Unit = {},
-    onSetLensFacing: (newLensFacing: LensFacing) -> Unit = {},
-    onTapToFocus: (x: Float, y: Float) -> Unit = { _, _ -> },
-    onChangeZoomRatio: (CameraZoomRatio) -> Unit = {},
-    onChangeFlash: (FlashMode) -> Unit = {},
-    onChangeAspectRatio: (AspectRatio) -> Unit = {},
-    onSetStreamConfig: (StreamConfig) -> Unit = {},
-    onChangeDynamicRange: (DynamicRange) -> Unit = {},
-    onChangeConcurrentCameraMode: (ConcurrentCameraMode) -> Unit = {},
-    onChangeImageFormat: (ImageOutputFormat) -> Unit = {},
-    onDisabledCaptureMode: (DisableRationale) -> Unit = {},
-    onToggleQuickSettings: () -> Unit = {},
-    onToggleDebugOverlay: () -> Unit = {},
-    onSetPause: (Boolean) -> Unit = {},
-    onSetAudioEnabled: (Boolean) -> Unit = {},
-    onCaptureImageWithUri: (
-        ContentResolver,
-        Uri?,
-        Boolean,
-        (PreviewViewModel.ImageCaptureEvent, Int) -> Unit
-    ) -> Unit = { _, _, _, _ -> },
-    onStartVideoRecording: (
-        Uri?,
-        Boolean,
-        (PreviewViewModel.VideoCaptureEvent) -> Unit
-    ) -> Unit = { _, _, _ -> },
-    onStopVideoRecording: () -> Unit = {},
-    onLockVideoRecording: (Boolean) -> Unit = {},
-    onToastShown: () -> Unit = {},
+    onAbsoluteZoom: (Float, LensToZoom) -> Unit = { _, _ -> },
+    onScaleZoom: (Float, LensToZoom) -> Unit = { _, _ -> },
+    onIncrementZoom: (Float, LensToZoom) -> Unit = { _, _ -> },
+    onAnimateZoom: (Float, LensToZoom) -> Unit = { _, _ -> },
     onRequestWindowColorMode: (Int) -> Unit = {},
-    onSnackBarResult: (String) -> Unit = {},
-    isDebugMode: Boolean = false,
-    onImageWellClick: () -> Unit = {}
+    onNavigatePostCapture: () -> Unit = {},
+    debugUiState: DebugUiState = DebugUiState.Disabled,
+    snackBarUiState: SnackBarUiState = SnackBarUiState.Disabled,
+    debugController: DebugController? = null,
+    quickSettingsController: QuickSettingsController? = null,
+    snackBarController: SnackBarController? = null,
+    captureController: CaptureController? = null,
+    imageWellController: ImageWellController? = null,
+    cameraController: CameraController? = null,
+    screenFlashController: ScreenFlashController? = null
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    Scaffold(
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
-    ) {
-        val lensFacing by rememberUpdatedState(
-            previewUiState.currentCameraSettings.cameraLensFacing
-        )
-
-        val onFlipCamera = { onSetLensFacing(lensFacing.flip()) }
-
-        val isAudioEnabled = remember(previewUiState) {
-            previewUiState.currentCameraSettings.audioEnabled
+    val onFlipCamera = {
+        if (captureUiState.flipLensUiState is FlipLensUiState.Available) {
+            quickSettingsController?.setLensFacing(
+                (
+                    captureUiState.flipLensUiState as FlipLensUiState.Available
+                    )
+                    .selectedLensFacing.flip()
+            )
         }
-        val onToggleAudio = remember(isAudioEnabled) {
-            {
-                onSetAudioEnabled(!isAudioEnabled)
-            }
-        }
+    }
 
-        Box(modifier.fillMaxSize()) {
-            // display camera feed. this stays behind everything else
+    val isAudioEnabled = remember(captureUiState) {
+        captureUiState.audioUiState is AudioUiState.Enabled.On
+    }
+    val onToggleAudio: () -> Unit = remember(isAudioEnabled) {
+        {
+            captureController?.setAudioEnabled(!isAudioEnabled)
+        }
+    }
+
+    LayoutWrapper(
+        modifier = modifier,
+        hdrIndicator = { HdrIndicator(modifier = it, hdrUiState = captureUiState.hdrUiState) },
+        flashModeIndicator = {
+            FlashModeIndicator(
+                modifier = it,
+                flashModeUiState = captureUiState.flashModeUiState
+            )
+        },
+        videoQualityIndicator = {
+            VideoQualityIcon(
+                captureUiState.videoQuality,
+                Modifier.testTag(VIDEO_QUALITY_TAG)
+            )
+        },
+        stabilizationIndicator = {
+            StabilizationIcon(
+                modifier = it,
+                stabilizationUiState = captureUiState.stabilizationUiState
+            )
+        },
+
+        viewfinder = {
             PreviewDisplay(
-                previewUiState = previewUiState,
+                previewDisplayUiState = captureUiState.previewDisplayUiState,
                 onFlipCamera = onFlipCamera,
-                onTapToFocus = onTapToFocus,
-                onZoomRatioChange = onChangeZoomRatio,
-                aspectRatio = previewUiState.currentCameraSettings.aspectRatio,
+                onTapToFocus = cameraController?.let { it::tapToFocus } ?: { _, _ -> },
+                onScaleZoom = { onScaleZoom(it, LensToZoom.PRIMARY) },
                 surfaceRequest = surfaceRequest,
-                onRequestWindowColorMode = onRequestWindowColorMode
+                onRequestWindowColorMode = onRequestWindowColorMode,
+                focusMeteringUiState = captureUiState.focusMeteringUiState
             )
+        },
+        captureButton = {
+            fun runCaptureAction(action: () -> Unit) {
+                if ((captureUiState.quickSettingsUiState as? QuickSettingsUiState.Available)
+                        ?.quickSettingsIsOpen == true
+                ) {
+                    quickSettingsController?.toggleQuickSettings()
+                }
+                action()
+            }
+            CaptureButton(
+                captureButtonUiState = captureUiState.captureButtonUiState,
+                isQuickSettingsOpen = (
+                    captureUiState.quickSettingsUiState as?
+                        QuickSettingsUiState.Available
+                    )?.quickSettingsIsOpen ?: false,
+                onCaptureImage = {
+                    runCaptureAction {
+                        captureController?.captureImage(it)
+                    }
+                },
+                onIncrementZoom = { targetZoom ->
+                    onIncrementZoom(targetZoom, LensToZoom.PRIMARY)
+                },
+                onStartVideoRecording = {
+                    runCaptureAction {
+                        captureController?.startVideoRecording()
+                    }
+                },
+                onStopVideoRecording = { captureController?.stopVideoRecording() },
+                onLockVideoRecording = { isLocked ->
+                    captureController?.setLockedRecording(
+                        isLocked
+                    )
+                }
+            )
+        },
+        flipCameraButton = {
+            FlipCameraButton(
+                modifier = Modifier.testTag(FLIP_CAMERA_BUTTON),
+                onClick = onFlipCamera,
+                flipLensUiState = captureUiState.flipLensUiState,
+                // enable only when phone has front and rear camera
+                enabledCondition = when (val flipLensUiState = captureUiState.flipLensUiState) {
+                    is FlipLensUiState.Available -> flipLensUiState.availableLensFacings.size > 1
+                    FlipLensUiState.Unavailable -> false
+                }
+            )
+        },
+        zoomLevelDisplay = {
+            Column(modifier = Modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                ZoomButtonRow(
+                    zoomControlUiState = captureUiState.zoomControlUiState,
+                    onChangeZoom = { targetZoom ->
+                        onAnimateZoom(targetZoom, LensToZoom.PRIMARY)
+                    }
+                )
+            }
+        },
+        elapsedTimeDisplay = {
+            AnimatedVisibility(
+                visible = (captureUiState.videoRecordingState is VideoRecordingState.Active),
+                enter = fadeIn(),
+                exit = fadeOut(animationSpec = tween(delayMillis = 1_500))
+            ) {
+                ElapsedTimeText(
+                    modifier = Modifier.testTag(ELAPSED_TIME_TAG),
+                    elapsedTimeUiState = captureUiState.elapsedTimeUiState
+                )
+            }
+        },
+        quickSettingsButton = {
+            AnimatedVisibility(
+                visible = (captureUiState.videoRecordingState !is VideoRecordingState.Active),
+                enter = fadeIn(),
+                exit = fadeOut(animationSpec = tween(delayMillis = 1_500))
+            ) {
+                quickSettingsController?.let { quickSettingsController ->
+                    ToggleQuickSettingsButton(
+                        modifier = it,
+                        isOpen = (
+                            captureUiState.quickSettingsUiState
+                                as? QuickSettingsUiState.Available
+                            )?.quickSettingsIsOpen == true,
+                        quickSettingsController = quickSettingsController
 
-            QuickSettingsScreenOverlay(
-                modifier = Modifier,
-                quickSettingsUiState = previewUiState.quickSettingsUiState,
-                toggleQuickSettings = onToggleQuickSettings,
-                onLensFaceClick = onSetLensFacing,
-                onFlashModeClick = onChangeFlash,
-                onAspectRatioClick = onChangeAspectRatio,
-                onStreamConfigClick = onSetStreamConfig,
-                onDynamicRangeClick = onChangeDynamicRange,
-                onImageOutputFormatClick = onChangeImageFormat,
-                onConcurrentCameraModeClick = onChangeConcurrentCameraMode,
-                onCaptureModeClick = onSetCaptureMode
-            )
-            // relative-grid style overlay on top of preview display
-            CameraControlsOverlay(
-                previewUiState = previewUiState,
-                onNavigateToSettings = onNavigateToSettings,
-                onSetCaptureMode = onSetCaptureMode,
-                onFlipCamera = onFlipCamera,
-                onChangeFlash = onChangeFlash,
+                    )
+                }
+            }
+        },
+        audioToggleButton = {
+            AmplitudeToggleButton(
+                modifier = it,
                 onToggleAudio = onToggleAudio,
-                onSetZoom = onChangeZoomRatio,
-                onToggleQuickSettings = onToggleQuickSettings,
-                onToggleDebugOverlay = onToggleDebugOverlay,
-                onChangeImageFormat = onChangeImageFormat,
-                onDisabledCaptureMode = onDisabledCaptureMode,
-                onSetPause = onSetPause,
-                onCaptureImageWithUri = onCaptureImageWithUri,
-                onStartVideoRecording = onStartVideoRecording,
-                onStopVideoRecording = onStopVideoRecording,
-                zoomLevelDisplayState = remember { ZoomLevelDisplayState(isDebugMode) },
-                onImageWellClick = onImageWellClick,
-                onLockVideoRecording = onLockVideoRecording
+                audioUiState = captureUiState.audioUiState
             )
+        },
+        captureModeToggle = {
+            if (captureUiState.captureModeToggleUiState is CaptureModeToggleUiState.Available) {
+                CaptureModeToggleButton(
+                    uiState = captureUiState.captureModeToggleUiState
+                        as CaptureModeToggleUiState.Available,
 
-            DebugOverlayComponent(
-                toggleIsOpen = onToggleDebugOverlay,
-                previewUiState = previewUiState,
-                onChangeZoomRatio = onChangeZoomRatio
-            )
-
-            // displays toast when there is a message to show
-            if (previewUiState.toastMessageToShow != null) {
-                TestableToast(
-                    modifier = Modifier.testTag(previewUiState.toastMessageToShow.testTag),
-                    toastMessage = previewUiState.toastMessageToShow,
-                    onToastShown = onToastShown
+                    quickSettingsController = quickSettingsController,
+                    snackBarController = snackBarController,
+                    modifier = it.testTag(CAPTURE_MODE_TOGGLE_BUTTON)
                 )
             }
-
-            val snackBarData = previewUiState.snackBarQueue.peek()
-            if (snackBarData != null) {
-                TestableSnackbar(
-                    modifier = Modifier.testTag(snackBarData.testTag),
-                    snackbarToShow = snackBarData,
-                    snackbarHostState = snackbarHostState,
-                    onSnackbarResult = onSnackBarResult
+        },
+        quickSettingsOverlay = {
+            quickSettingsController?.let { quickSettingsController ->
+                QuickSettingsBottomSheet(
+                    modifier = it,
+                    quickSettingsUiState = captureUiState.quickSettingsUiState,
+                    onNavigateToSettings = {
+                        quickSettingsController.toggleQuickSettings()
+                        onNavigateToSettings()
+                    },
+                    quickSettingsController = quickSettingsController
                 )
             }
+        },
+        debugOverlay = { modifier, extraControls ->
+            (debugUiState as? DebugUiState.Enabled)?.let { debugUiState ->
+                debugController?.let { debugController ->
+                    DebugOverlay(
+                        modifier = modifier,
+                        debugUiState = debugUiState,
+                        onChangeZoomRatio = { f: Float -> onAbsoluteZoom(f, LensToZoom.PRIMARY) },
+                        extraControls = extraControls.orEmpty(),
+                        debugController = debugController
+                    )
+                }
+            }
+        },
+        debugVisibilityWrapper = { content ->
+            val uiState = debugUiState
+            if (uiState !is DebugUiState.Enabled || !uiState.debugHidingComponents) {
+                content()
+            }
+        },
+        screenFlashOverlay = {
             // Screen flash overlay that stays on top of everything but invisible normally. This should
             // not be enabled based on whether screen flash is enabled because a previous image capture
             // may still be running after flash mode change and clear actions (e.g. brightness restore)
@@ -330,10 +563,49 @@ private fun ContentScreen(
             // if the relevant states are no longer changing.
             ScreenFlashScreen(
                 screenFlashUiState = screenFlashUiState,
-                onInitialBrightnessCalculated = onClearUiScreenBrightness
+                onInitialBrightnessCalculated = {
+                    screenFlashController?.setClearUiScreenBrightness(
+                        it
+                    )
+                }
             )
+        },
+        snackBar = { modifier, snackbarHostState ->
+            if (snackBarUiState is SnackBarUiState.Enabled) {
+                val snackBarData = snackBarUiState.snackBarQueue.peek()
+                if (snackBarData != null) {
+                    snackBarController?.let { snackBarController ->
+                        TestableSnackbar(
+                            modifier = modifier.testTag(snackBarData.testTag),
+                            snackbarToShow = snackBarData,
+                            snackbarHostState = snackbarHostState,
+                            snackBarController = snackBarController
+                        )
+                    }
+                }
+            }
+        },
+        pauseToggleButton = {
+            PauseResumeToggleButton(
+                onSetPause = captureController?.let { it::setPaused } ?: { _ -> },
+                currentRecordingState = captureUiState.videoRecordingState
+            )
+        },
+        imageWell = { modifier ->
+            if (captureUiState.externalCaptureMode == ExternalCaptureMode.Standard) {
+                (captureUiState.imageWellUiState as? ImageWellUiState.Content)?.let {
+                    ImageWell(
+                        modifier = modifier,
+                        imageWellUiState = it,
+                        onClick = {
+                            imageWellController?.imageWellToRepository(it.mediaDescriptor)
+                            onNavigatePostCapture()
+                        }
+                    )
+                }
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -350,13 +622,78 @@ private fun LoadingScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun LayoutWrapper(
+    modifier: Modifier = Modifier,
+    viewfinder: @Composable (modifier: Modifier) -> Unit,
+    captureButton: @Composable (modifier: Modifier) -> Unit,
+    flipCameraButton: @Composable (modifier: Modifier) -> Unit,
+    zoomLevelDisplay: @Composable (modifier: Modifier) -> Unit,
+    elapsedTimeDisplay: @Composable (modifier: Modifier) -> Unit,
+    quickSettingsButton: @Composable (modifier: Modifier) -> Unit,
+    flashModeIndicator: @Composable (modifier: Modifier) -> Unit,
+    hdrIndicator: @Composable (modifier: Modifier) -> Unit,
+    videoQualityIndicator: @Composable (modifier: Modifier) -> Unit,
+    stabilizationIndicator: @Composable (modifier: Modifier) -> Unit,
+    pauseToggleButton: @Composable (modifier: Modifier) -> Unit,
+    audioToggleButton: @Composable (modifier: Modifier) -> Unit,
+    captureModeToggle: @Composable (modifier: Modifier) -> Unit,
+    imageWell: @Composable (modifier: Modifier) -> Unit,
+    quickSettingsOverlay: @Composable (modifier: Modifier) -> Unit,
+    debugOverlay: @Composable (
+        modifier: Modifier,
+        extraButtons: Array<@Composable () -> Unit>?
+    ) -> Unit,
+    debugVisibilityWrapper: (@Composable (@Composable () -> Unit) -> Unit),
+    screenFlashOverlay: @Composable (modifier: Modifier) -> Unit,
+    snackBar: @Composable (modifier: Modifier, snackbarHostState: SnackbarHostState) -> Unit
+) {
+    PreviewLayout(
+        modifier = modifier,
+        viewfinder = viewfinder,
+        captureButton = captureButton,
+        imageWell = imageWell,
+        flipCameraButton = flipCameraButton,
+        zoomLevelDisplay = zoomLevelDisplay,
+        elapsedTimeDisplay = elapsedTimeDisplay,
+        quickSettingsButton = quickSettingsButton,
+        captureModeToggle = captureModeToggle,
+        quickSettingsOverlay = quickSettingsOverlay,
+        indicatorRow = { modifier ->
+            Row(
+                modifier = modifier
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                flashModeIndicator(Modifier)
+                hdrIndicator(Modifier)
+                videoQualityIndicator(Modifier)
+                stabilizationIndicator(Modifier)
+            }
+        },
+        debugOverlay = { modifier ->
+            debugOverlay(
+                modifier,
+                arrayOf(
+                    { audioToggleButton(Modifier) },
+                    { pauseToggleButton(Modifier) }
+                )
+            )
+        },
+        debugVisibilityWrapper = debugVisibilityWrapper,
+        screenFlashOverlay = screenFlashOverlay,
+        snackBar = snackBar
+    )
+}
+
 @Preview
 @Composable
 private fun ContentScreenPreview() {
     MaterialTheme {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_READY,
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            captureUiState = FAKE_PREVIEW_UI_STATE_READY,
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
@@ -367,8 +704,8 @@ private fun ContentScreenPreview() {
 private fun ContentScreen_Standard_Idle() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_READY.copy(),
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            captureUiState = FAKE_PREVIEW_UI_STATE_READY.copy(),
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
@@ -379,10 +716,10 @@ private fun ContentScreen_Standard_Idle() {
 private fun ContentScreen_ImageOnly_Idle() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_READY.copy(
+            captureUiState = FAKE_PREVIEW_UI_STATE_READY.copy(
                 captureButtonUiState = CaptureButtonUiState.Enabled.Idle(CaptureMode.IMAGE_ONLY)
             ),
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
@@ -393,10 +730,10 @@ private fun ContentScreen_ImageOnly_Idle() {
 private fun ContentScreen_VideoOnly_Idle() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_READY.copy(
+            captureUiState = FAKE_PREVIEW_UI_STATE_READY.copy(
                 captureButtonUiState = CaptureButtonUiState.Enabled.Idle(CaptureMode.VIDEO_ONLY)
             ),
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
@@ -407,8 +744,8 @@ private fun ContentScreen_VideoOnly_Idle() {
 private fun ContentScreen_Standard_Recording() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_PRESSED_RECORDING,
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            captureUiState = FAKE_PREVIEW_UI_STATE_PRESSED_RECORDING,
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
@@ -419,18 +756,16 @@ private fun ContentScreen_Standard_Recording() {
 private fun ContentScreen_Locked_Recording() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         ContentScreen(
-            previewUiState = FAKE_PREVIEW_UI_STATE_LOCKED_RECORDING,
-            screenFlashUiState = ScreenFlash.ScreenFlashUiState(),
+            captureUiState = FAKE_PREVIEW_UI_STATE_LOCKED_RECORDING,
+            screenFlashUiState = ScreenFlashUiState(),
             surfaceRequest = null
         )
     }
 }
 
-private val FAKE_PREVIEW_UI_STATE_READY = PreviewUiState.Ready(
-    currentCameraSettings = DEFAULT_CAMERA_APP_SETTINGS,
+private val FAKE_PREVIEW_UI_STATE_READY = CaptureUiState.Ready(
     videoRecordingState = VideoRecordingState.Inactive(),
-    systemConstraints = TYPICAL_SYSTEM_CONSTRAINTS,
-    previewMode = PreviewMode.StandardMode {},
+    externalCaptureMode = ExternalCaptureMode.Standard,
     captureModeToggleUiState = CaptureModeToggleUiState.Unavailable
 )
 

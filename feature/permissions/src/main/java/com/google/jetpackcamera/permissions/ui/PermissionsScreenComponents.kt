@@ -16,7 +16,6 @@
 package com.google.jetpackcamera.permissions.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionState
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.google.accompanist.permissions.shouldShowRationale
@@ -57,7 +55,6 @@ import com.google.jetpackcamera.permissions.R
  * Template for a single page for the permissions Screen
  *
  * @param permissionEnum a [PermissionEnum] representing the target permission
- * @param permissionState a [PermissionState] of the target permission
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -65,7 +62,6 @@ fun PermissionTemplate(
     modifier: Modifier = Modifier,
     permissionEnum: PermissionEnum,
     onDismissPermission: () -> Unit,
-    onSkipPermission: (() -> Unit)? = null,
     onOpenAppSettings: () -> Unit
 ) {
     val permissionState = rememberPermissionState(permissionEnum.getPermission())
@@ -89,8 +85,7 @@ fun PermissionTemplate(
                 permissionState.launchPermissionRequest()
             }
         },
-        onSkipPermission = onSkipPermission,
-        imageVector = permissionEnum.getImageVector()!!,
+        painter = permissionEnum.getPainter(),
         iconAccessibilityText = stringResource(permissionEnum.getIconAccessibilityTextResId()),
         title = stringResource(permissionEnum.getPermissionTitleResId()),
 
@@ -118,8 +113,7 @@ fun PermissionTemplate(
     modifier: Modifier = Modifier,
     testTag: String,
     onRequestPermission: () -> Unit,
-    onSkipPermission: (() -> Unit)? = null,
-    imageVector: ImageVector,
+    painter: Painter,
     iconAccessibilityText: String,
     title: String,
     bodyText: String,
@@ -135,7 +129,7 @@ fun PermissionTemplate(
                 .height(IntrinsicSize.Min)
                 .align(Alignment.CenterHorizontally)
                 .testTag(testTag),
-            imageVector = imageVector,
+            painter = painter,
             accessibilityText = iconAccessibilityText
         )
         Spacer(modifier = Modifier.fillMaxHeight(.1f))
@@ -155,8 +149,7 @@ fun PermissionTemplate(
                     .align(Alignment.CenterHorizontally)
                     .height(IntrinsicSize.Min),
                 requestButtonText = requestButtonText,
-                onRequestPermission = onRequestPermission,
-                onSkipPermission = onSkipPermission
+                onRequestPermission = onRequestPermission
             )
         }
         Spacer(modifier = Modifier.fillMaxHeight(.2f))
@@ -172,7 +165,7 @@ private fun Preview_Camera_Permission_Page() {
     PermissionTemplate(
         onRequestPermission = { /*TODO*/ },
         testTag = "",
-        imageVector = PermissionEnum.CAMERA.getImageVector()!!,
+        painter = PermissionEnum.CAMERA.getPainter(),
         iconAccessibilityText = "",
         title = stringResource(id = PermissionEnum.CAMERA.getPermissionTitleResId()),
         bodyText = stringResource(id = PermissionEnum.CAMERA.getPermissionBodyTextResId()),
@@ -186,7 +179,7 @@ private fun Preview_Audio_Permission_Page() {
     PermissionTemplate(
         onRequestPermission = { /*TODO*/ },
         testTag = "",
-        imageVector = PermissionEnum.RECORD_AUDIO.getImageVector()!!,
+        painter = PermissionEnum.RECORD_AUDIO.getPainter(),
         iconAccessibilityText = "",
         title = stringResource(id = PermissionEnum.RECORD_AUDIO.getPermissionTitleResId()),
         bodyText = stringResource(id = PermissionEnum.RECORD_AUDIO.getPermissionBodyTextResId()),
@@ -198,17 +191,13 @@ private fun Preview_Audio_Permission_Page() {
 Permission UI Subcomponents
  */
 @Composable
-fun PermissionImage(
-    modifier: Modifier = Modifier,
-    imageVector: ImageVector,
-    accessibilityText: String
-) {
+fun PermissionImage(modifier: Modifier = Modifier, painter: Painter, accessibilityText: String) {
     Box(modifier = modifier) {
         Icon(
             modifier = Modifier
                 .size(300.dp)
                 .align(Alignment.BottomCenter),
-            imageVector = imageVector,
+            painter = painter,
             tint = MaterialTheme.colorScheme.onPrimary,
             contentDescription = accessibilityText
         )
@@ -219,8 +208,7 @@ fun PermissionImage(
 fun PermissionButtonSection(
     modifier: Modifier = Modifier,
     onRequestPermission: () -> Unit,
-    requestButtonText: String,
-    onSkipPermission: (() -> Unit)?
+    requestButtonText: String
 ) {
     Box(modifier = modifier) {
         // permission buttons
@@ -232,17 +220,6 @@ fun PermissionButtonSection(
                 onRequestPermission = { onRequestPermission() },
                 requestButtonText = requestButtonText
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            if (onSkipPermission != null) {
-                Text(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clickable { onSkipPermission() },
-                    text = "Maybe Later",
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.inversePrimary
-                )
-            }
         }
     }
 }

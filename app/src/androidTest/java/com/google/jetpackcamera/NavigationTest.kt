@@ -15,7 +15,6 @@
  */
 package com.google.jetpackcamera
 
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,15 +27,20 @@ import com.google.jetpackcamera.settings.R
 import com.google.jetpackcamera.settings.ui.BACK_BUTTON
 import com.google.jetpackcamera.ui.components.capture.CAPTURE_BUTTON
 import com.google.jetpackcamera.ui.components.capture.FLIP_CAMERA_BUTTON
+import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_BOTTOM_SHEET
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_DROP_DOWN
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_RATIO_1_1_BUTTON
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_RATIO_BUTTON
 import com.google.jetpackcamera.ui.components.capture.SETTINGS_BUTTON
-import com.google.jetpackcamera.utils.APP_START_TIMEOUT_MILLIS
+import com.google.jetpackcamera.utils.DEFAULT_TIMEOUT_MILLIS
 import com.google.jetpackcamera.utils.TEST_REQUIRED_PERMISSIONS
 import com.google.jetpackcamera.utils.assume
 import com.google.jetpackcamera.utils.onNodeWithText
 import com.google.jetpackcamera.utils.runMainActivityScenarioTest
+import com.google.jetpackcamera.utils.searchForQuickSetting
+import com.google.jetpackcamera.utils.waitForCaptureButton
+import com.google.jetpackcamera.utils.waitForNodeWithTag
+import com.google.jetpackcamera.utils.waitForNodeWithTagToDisappear
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,11 +60,14 @@ class NavigationTest {
     @Test
     fun backAfterReturnFromSettings_doesNotReturnToSettings() = runMainActivityScenarioTest {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
+
+        // open quick settings
+        composeTestRule.onNodeWithTag(QUICK_SETTINGS_DROP_DOWN).assertExists().performClick()
+        composeTestRule.onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).assertExists()
 
         // Navigate to the settings screen
+        composeTestRule.searchForQuickSetting(SETTINGS_BUTTON)
         composeTestRule.onNodeWithTag(SETTINGS_BUTTON)
             .assertExists()
             .performClick()
@@ -87,9 +94,7 @@ class NavigationTest {
     @Test
     fun returnFromSettings_afterFlipCamera_returnsToPreview() = runMainActivityScenarioTest {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         // If flipping the camera is available, flip it. Otherwise skip test.
         composeTestRule.onNodeWithTag(FLIP_CAMERA_BUTTON)
@@ -97,7 +102,12 @@ class NavigationTest {
                 "Device does not have multiple cameras to flip between."
             }.performClick()
 
+        // open quick settings
+        composeTestRule.onNodeWithTag(QUICK_SETTINGS_DROP_DOWN).assertExists().performClick()
+        composeTestRule.onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).assertExists()
+
         // Navigate to the settings screen
+        composeTestRule.searchForQuickSetting(SETTINGS_BUTTON)
         composeTestRule.onNodeWithTag(SETTINGS_BUTTON)
             .assertExists()
             .performClick()
@@ -109,14 +119,15 @@ class NavigationTest {
 
         // Assert we're on PreviewScreen by finding the capture button
         composeTestRule.onNodeWithTag(CAPTURE_BUTTON).assertExists()
+
+        // Assert bottom sheet is not open
+        composeTestRule.onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).assertDoesNotExist()
     }
 
     @Test
     fun backFromQuickSettings_returnToPreview() = runMainActivityScenarioTest {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         // Navigate to the quick settings screen
         composeTestRule.onNodeWithTag(QUICK_SETTINGS_DROP_DOWN)
@@ -124,9 +135,7 @@ class NavigationTest {
             .performClick()
 
         // Wait for the quick settings to be displayed
-        composeTestRule.waitUntil {
-            composeTestRule.onNodeWithTag(QUICK_SETTINGS_RATIO_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForNodeWithTag(QUICK_SETTINGS_RATIO_BUTTON)
 
         // Press the device's back button
         uiDevice.pressBack()
@@ -138,14 +147,14 @@ class NavigationTest {
     @Test
     fun backFromQuickSettingsExpended_returnToQuickSettings() = runMainActivityScenarioTest {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         // Navigate to the quick settings screen
         composeTestRule.onNodeWithTag(QUICK_SETTINGS_DROP_DOWN)
             .assertExists()
             .performClick()
+
+        composeTestRule.searchForQuickSetting(QUICK_SETTINGS_RATIO_BUTTON)
 
         // Navigate to the expanded quick settings ratio screen
         composeTestRule.onNodeWithTag(QUICK_SETTINGS_RATIO_BUTTON)
@@ -153,14 +162,15 @@ class NavigationTest {
             .performClick()
 
         // Wait for the 1:1 ratio button to be displayed
-        composeTestRule.waitUntil {
-            composeTestRule.onNodeWithTag(QUICK_SETTINGS_RATIO_1_1_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForNodeWithTag(QUICK_SETTINGS_RATIO_1_1_BUTTON)
 
         // Press the device's back button
         uiDevice.pressBack()
 
-        // Assert we're on quick settings by finding the ratio button
-        composeTestRule.onNodeWithTag(QUICK_SETTINGS_RATIO_BUTTON).assertExists()
+        // Assert bottom sheet closed
+        composeTestRule.waitForNodeWithTagToDisappear(
+            QUICK_SETTINGS_BOTTOM_SHEET,
+            DEFAULT_TIMEOUT_MILLIS
+        )
     }
 }

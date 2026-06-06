@@ -53,9 +53,6 @@ android {
         buildConfig = true
         compose = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
-    }
 
     @Suppress("UnstableApiUsage")
     testOptions {
@@ -97,7 +94,6 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
-    testImplementation(libs.mockito.core)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -120,6 +116,7 @@ dependencies {
     implementation(libs.protobuf.kotlin.lite)
 
     implementation(project(":data:settings"))
+    implementation(project(":core:model"))
 }
 
 // Allow references to generated code

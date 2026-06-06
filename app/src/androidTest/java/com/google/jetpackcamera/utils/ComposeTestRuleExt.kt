@@ -14,17 +14,19 @@
  * limitations under the License.
  */
 package com.google.jetpackcamera.utils
-
 import android.content.Context
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
-import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotDisplayed
@@ -34,16 +36,19 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.action.ViewActions.swipeDown
 import com.google.common.truth.Truth.assertThat
-import com.google.jetpackcamera.feature.preview.R
+import com.google.errorprone.annotations.CanIgnoreReturnValue
+import com.google.jetpackcamera.model.CaptureMode
+import com.google.jetpackcamera.model.ConcurrentCameraMode
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.settings.R as SettingsR
-import com.google.jetpackcamera.settings.model.CaptureMode
-import com.google.jetpackcamera.settings.model.ConcurrentCameraMode
-import com.google.jetpackcamera.settings.model.FlashMode
-import com.google.jetpackcamera.settings.model.LensFacing
 import com.google.jetpackcamera.settings.ui.BACK_BUTTON
 import com.google.jetpackcamera.settings.ui.BTN_SWITCH_SETTING_LENS_FACING_TAG
 import com.google.jetpackcamera.settings.ui.CLOSE_BUTTON
@@ -54,15 +59,17 @@ import com.google.jetpackcamera.ui.components.capture.BTN_QUICK_SETTINGS_FOCUSED
 import com.google.jetpackcamera.ui.components.capture.BTN_QUICK_SETTINGS_FOCUS_CAPTURE_MODE
 import com.google.jetpackcamera.ui.components.capture.CAPTURE_BUTTON
 import com.google.jetpackcamera.ui.components.capture.CAPTURE_MODE_TOGGLE_BUTTON
-import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_BACKGROUND_FOCUSED
-import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_BACKGROUND_MAIN
+import com.google.jetpackcamera.ui.components.capture.ELAPSED_TIME_TAG
+import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_BOTTOM_SHEET
+import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_CLOSE_EXPANDED_BUTTON
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_CONCURRENT_CAMERA_MODE_BUTTON
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_FLASH_BUTTON
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_FLIP_CAMERA_BUTTON
 import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_HDR_BUTTON
+import com.google.jetpackcamera.ui.components.capture.QUICK_SETTINGS_SCROLL_CONTAINER
+import com.google.jetpackcamera.ui.components.capture.R as CaptureR
 import com.google.jetpackcamera.ui.components.capture.SETTINGS_BUTTON
 import com.google.jetpackcamera.ui.components.capture.VIDEO_CAPTURE_FAILURE_TAG
-import com.google.jetpackcamera.ui.components.capture.VIDEO_CAPTURE_SUCCESS_TAG
 import org.junit.AssumptionViolatedException
 
 /**
@@ -88,7 +95,7 @@ fun SemanticsNodeInteractionsProvider.onNodeWithContentDescription(
 /**
  * Fetch a string resources from a [SemanticsNodeInteractionsProvider] context.
  */
-fun SemanticsNodeInteractionsProvider.getResString(@StringRes strRes: Int): String =
+fun getResString(@StringRes strRes: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(strRes)
 
 /**
@@ -105,6 +112,7 @@ fun SemanticsNodeInteractionsProvider.getResString(@StringRes strRes: Int): Stri
  * @throws AssumptionViolatedException if the matcher does not match or the node can no
  * longer be found
  */
+@CanIgnoreReturnValue
 fun SemanticsNodeInteraction.assume(
     matcher: SemanticsMatcher,
     messagePrefixOnError: (() -> String)? = null
@@ -127,15 +135,41 @@ fun SemanticsNodeInteraction.assume(
 // idles
 //
 // ////////////////////////////
-fun ComposeTestRule.waitForStartup(timeoutMillis: Long = APP_START_TIMEOUT_MILLIS) {
-    // Wait for the capture button to be displayed
+
+fun ComposeTestRule.wait(timeoutMillis: Long) {
+    try {
+        waitUntil(timeoutMillis) { false }
+    } catch (e: ComposeTimeoutException) {
+        /* do nothing, we just want to time out*/
+    }
+}
+fun ComposeTestRule.waitForCaptureButton(timeoutMillis: Long = APP_START_TIMEOUT_MILLIS) {
+    // Wait for the capture button to be displayed and enabled
     waitUntil(timeoutMillis = timeoutMillis) {
-        onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
+        onNode(hasTestTag(CAPTURE_BUTTON) and isEnabled()).isDisplayed()
     }
 }
 
 fun ComposeTestRule.waitForNodeWithTag(tag: String, timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS) {
     waitUntil(timeoutMillis = timeoutMillis) { onNodeWithTag(tag).isDisplayed() }
+}
+
+fun ComposeTestRule.waitForNodeWithTagToDisappear(
+    tag: String,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS
+) {
+    waitUntil(timeoutMillis = timeoutMillis) {
+        onNodeWithTag(tag).isNotDisplayed()
+    }
+}
+
+fun ComposeTestRule.waitForNodeWithText(
+    @StringRes textResId: Int,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS
+) {
+    waitUntil(timeoutMillis = timeoutMillis) {
+        onNodeWithText(textResId).isDisplayed()
+    }
 }
 
 private fun ComposeTestRule.idleForVideoDuration(
@@ -176,15 +210,85 @@ fun ComposeTestRule.ensureTagNotAppears(
 //
 // ////////////////////////////
 
-fun ComposeTestRule.pressAndDragToLockVideoRecording() {
+fun parseMinSecToMillis(timeString: String): Long? {
+    val parts = timeString.split(':')
+    if (parts.size != 2) {
+        return null // Not in "mm:ss" format
+    }
+
+    return try {
+        val minutes = parts[0].toLong()
+        val seconds = parts[1].toLong()
+        (minutes * 60 + seconds) * 1000
+    } catch (e: NumberFormatException) {
+        null // One of the parts was not a valid number
+    }
+}
+
+private fun ComposeTestRule.waitUntilVideoRecordingDurationAtLeast(
+    durationMillis: Long,
+    checkWhileWaiting: () -> Unit = {}
+) {
+    waitUntil(timeoutMillis = ELAPSED_TIME_TEXT_TIMEOUT_MILLIS) {
+        checkWhileWaiting()
+        val text = onNodeWithTag(ELAPSED_TIME_TAG)
+            .fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text)
+            ?.firstOrNull()?.text
+
+        val duration = text?.let { parseMinSecToMillis(it) }
+
+        duration != null && duration >= durationMillis
+    }
+}
+
+fun ComposeTestRule.pressAndDragToLockVideoRecording(
+    durationMillis: Long = VIDEO_DURATION_MILLIS,
+    checkWhileWaiting: () -> Unit = {
+        // If the video capture fails, there is no point to continue waiting. Assert.
+        onNodeWithTag(VIDEO_CAPTURE_FAILURE_TAG).assertIsNotDisplayed()
+    }
+) {
     onNodeWithTag(CAPTURE_BUTTON)
         .assertExists()
         .performTouchInput {
             down(center)
-            moveBy(delta = Offset(-400f, 0f), delayMillis = VIDEO_DURATION_MILLIS)
+        }
+    waitUntil(timeoutMillis = ELAPSED_TIME_TEXT_TIMEOUT_MILLIS) {
+        checkWhileWaiting()
+        onNodeWithTag(ELAPSED_TIME_TAG).isDisplayed()
+    }
+    onNodeWithTag(CAPTURE_BUTTON)
+        .assertExists()
+        .performTouchInput {
+            moveBy(delta = Offset(-400f, 0f))
             up()
         }
-    ensureTagNotAppears(VIDEO_CAPTURE_SUCCESS_TAG, VIDEO_CAPTURE_TIMEOUT_MILLIS)
+    waitUntilVideoRecordingDurationAtLeast(durationMillis, checkWhileWaiting)
+}
+
+fun ComposeTestRule.longClickForVideoRecordingCheckingElapsedTime(
+    durationMillis: Long = VIDEO_DURATION_MILLIS,
+    checkWhileWaiting: () -> Unit = {
+        // If the video capture fails, there is no point to continue waiting. Assert.
+        onNodeWithTag(VIDEO_CAPTURE_FAILURE_TAG).assertIsNotDisplayed()
+    }
+) {
+    onNodeWithTag(CAPTURE_BUTTON)
+        .assertExists()
+        .performTouchInput {
+            down(center)
+        }
+    waitUntil(timeoutMillis = ELAPSED_TIME_TEXT_TIMEOUT_MILLIS) {
+        checkWhileWaiting()
+        onNodeWithTag(ELAPSED_TIME_TAG).isDisplayed()
+    }
+    waitUntilVideoRecordingDurationAtLeast(durationMillis, checkWhileWaiting)
+    onNodeWithTag(CAPTURE_BUTTON)
+        .assertExists()
+        .performTouchInput {
+            up()
+        }
 }
 
 fun ComposeTestRule.longClickForVideoRecording(durationMillis: Long = VIDEO_DURATION_MILLIS) {
@@ -216,46 +320,54 @@ fun ComposeTestRule.tapStartLockedVideoRecording() {
 // ///////////////////////
 
 /**
- * checks if the hdr capture mode toggle is enabled
+ * checks if the capture mode toggle is enabled
  */
-fun ComposeTestRule.isHdrToggleEnabled(): Boolean =
+fun ComposeTestRule.isCaptureModeToggleEnabled(): Boolean =
     checkComponentStateDescriptionState<Boolean>(CAPTURE_MODE_TOGGLE_BUTTON) { description ->
         when (description) {
-            getResString(R.string.capture_mode_image_capture_content_description),
-            getResString(R.string.capture_mode_video_recording_content_description) ->
+            getResString(CaptureR.string.capture_mode_image_capture_content_description),
+            getResString(CaptureR.string.capture_mode_video_recording_content_description) ->
                 return@checkComponentStateDescriptionState true
 
             getResString(
-                R.string.capture_mode_image_capture_content_description_disabled
+                CaptureR.string.capture_mode_image_capture_content_description_disabled
             ), getResString(
-                R.string.capture_mode_video_recording_content_description_disabled
+                CaptureR.string.capture_mode_video_recording_content_description_disabled
             ) -> return@checkComponentStateDescriptionState false
 
-            else -> false
+            else -> throw (AssertionError("Unexpected content description: $description"))
         }
     }
 
 /**
  * Returns the current state of the capture mode toggle button
  */
-fun ComposeTestRule.getHdrToggleState(): CaptureMode =
-    checkComponentStateDescriptionState(CAPTURE_MODE_TOGGLE_BUTTON) { description ->
+
+fun ComposeTestRule.getCaptureModeToggleState(): CaptureMode =
+    checkComponentStateDescriptionState<CaptureMode>(CAPTURE_MODE_TOGGLE_BUTTON) { description ->
         when (description) {
-            getResString(R.string.capture_mode_image_capture_content_description),
-            getResString(
-                R.string.capture_mode_image_capture_content_description_disabled
-            ) ->
+            getResString(CaptureR.string.capture_mode_image_capture_content_description),
+            getResString(CaptureR.string.capture_mode_image_capture_content_description_disabled) ->
                 CaptureMode.IMAGE_ONLY
 
-            getResString(R.string.capture_mode_video_recording_content_description),
+            getResString(CaptureR.string.capture_mode_video_recording_content_description),
             getResString(
-                R.string.capture_mode_video_recording_content_description_disabled
+                CaptureR.string.capture_mode_video_recording_content_description_disabled
             ) ->
                 CaptureMode.VIDEO_ONLY
 
-            else -> null
+            else -> throw (AssertionError("Unexpected content description: $description"))
         }
     }
+
+fun ComposeTestRule.waitForCaptureModeToggleState(
+    targetState: CaptureMode,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS
+) {
+    waitUntil(timeoutMillis = timeoutMillis) {
+        getCaptureModeToggleState() == targetState
+    }
+}
 
 // //////////////////////
 //
@@ -267,15 +379,13 @@ inline fun <reified T> ComposeTestRule.checkComponentContentDescriptionState(
     crossinline block: (String) -> T?
 ): T {
     waitForNodeWithTag(nodeTag)
-    onNodeWithTag(nodeTag).assume(isEnabled())
+    onNodeWithTag(nodeTag).assume(isEnabled()) { "$nodeTag is not enabled" }
         .fetchSemanticsNode().let { node ->
-            node.config[SemanticsProperties.ContentDescription].any { description ->
-                block(description)?.let { result ->
-                    // Return the T value if block returns non-null.
-                    return@checkComponentContentDescriptionState result
-                } ?: false
+            node.config[SemanticsProperties.ContentDescription].forEach { description ->
+                val result = block(description)
+                if (result != null) return result
             }
-            throw AssertionError("Unable to determine state from quick settingz")
+            throw AssertionError("Unable to determine state from quick settings")
         }
 }
 
@@ -284,44 +394,42 @@ inline fun <reified T> ComposeTestRule.checkComponentStateDescriptionState(
     crossinline block: (String) -> T?
 ): T {
     waitForNodeWithTag(nodeTag)
-    onNodeWithTag(nodeTag).assume(isEnabled())
+    onNodeWithTag(nodeTag)
         .fetchSemanticsNode().let { node ->
-            block(node.config[SemanticsProperties.StateDescription])?.let { result ->
-                // Return the T value if block returns non-null.
-                return@checkComponentStateDescriptionState result
-            } ?: false
+            val result = block(node.config[SemanticsProperties.StateDescription])
+            if (result != null) return result
+
             throw AssertionError("Unable to determine state from component")
         }
 }
 
-fun ComposeTestRule.isHdrEnabled(): Boolean =
-    checkComponentContentDescriptionState<Boolean>(QUICK_SETTINGS_HDR_BUTTON) { description ->
-        when (description) {
-            getResString(R.string.quick_settings_dynamic_range_hdr_description) -> {
-                return@checkComponentContentDescriptionState true
-            }
-
-            getResString(R.string.quick_settings_dynamic_range_sdr_description) -> {
-                return@checkComponentContentDescriptionState false
-            }
-
-            else -> null
+fun ComposeTestRule.isHdrEnabled(): Boolean = checkComponentContentDescriptionState<Boolean>(
+    QUICK_SETTINGS_HDR_BUTTON
+) { description ->
+    when (description) {
+        getResString(CaptureR.string.quick_settings_dynamic_range_hdr_description) -> {
+            return@checkComponentContentDescriptionState true
         }
+
+        getResString(CaptureR.string.quick_settings_dynamic_range_sdr_description) -> {
+            return@checkComponentContentDescriptionState false
+        }
+
+        else -> null
     }
+}
 
 fun ComposeTestRule.getCurrentLensFacing(): LensFacing = visitQuickSettings {
     onNodeWithTag(QUICK_SETTINGS_FLIP_CAMERA_BUTTON).fetchSemanticsNode(
         "Flip camera button is not visible when expected."
     ).let { node ->
-        node.config[SemanticsProperties.ContentDescription].any { description ->
+        node.config[SemanticsProperties.ContentDescription].forEach { description ->
             when (description) {
-                getResString(R.string.quick_settings_front_camera_description) ->
+                getResString(CaptureR.string.quick_settings_front_camera_description) ->
                     return@let LensFacing.FRONT
 
-                getResString(R.string.quick_settings_back_camera_description) ->
+                getResString(CaptureR.string.quick_settings_back_camera_description) ->
                     return@let LensFacing.BACK
-
-                else -> false
             }
         }
         throw AssertionError("Unable to determine lens facing from quick settings")
@@ -332,21 +440,19 @@ fun ComposeTestRule.getCurrentFlashMode(): FlashMode = visitQuickSettings {
     onNodeWithTag(QUICK_SETTINGS_FLASH_BUTTON).fetchSemanticsNode(
         "Flash button is not visible when expected."
     ).let { node ->
-        node.config[SemanticsProperties.ContentDescription].any { description ->
+        node.config[SemanticsProperties.ContentDescription].forEach { description ->
             when (description) {
-                getResString(R.string.quick_settings_flash_off_description) ->
+                getResString(CaptureR.string.quick_settings_flash_off_description) ->
                     return@let FlashMode.OFF
 
-                getResString(R.string.quick_settings_flash_on_description) ->
+                getResString(CaptureR.string.quick_settings_flash_on_description) ->
                     return@let FlashMode.ON
 
-                getResString(R.string.quick_settings_flash_auto_description) ->
+                getResString(CaptureR.string.quick_settings_flash_auto_description) ->
                     return@let FlashMode.AUTO
 
-                getResString(R.string.quick_settings_flash_llb_description) ->
+                getResString(CaptureR.string.quick_settings_flash_llb_description) ->
                     return@let FlashMode.LOW_LIGHT_BOOST
-
-                else -> false
             }
         }
         throw AssertionError("Unable to determine flash mode from quick settings")
@@ -359,18 +465,18 @@ fun ComposeTestRule.getConcurrentState(): ConcurrentCameraMode = visitQuickSetti
         .fetchSemanticsNode(
             "Concurrent camera button is not visible when expected."
         ).let { node ->
-            node.config[SemanticsProperties.ContentDescription].any { description ->
+            node.config[SemanticsProperties.ContentDescription].forEach { description ->
                 when (description) {
-                    getResString(R.string.quick_settings_description_concurrent_camera_off) -> {
+                    getResString(
+                        CaptureR.string.quick_settings_description_concurrent_camera_off
+                    ) -> {
                         return@let ConcurrentCameraMode.OFF
                     }
 
                     getResString(
-                        R.string.quick_settings_description_concurrent_camera_dual
+                        CaptureR.string.quick_settings_description_concurrent_camera_dual
                     ) ->
                         return@let ConcurrentCameraMode.DUAL
-
-                    else -> false
                 }
             }
             throw AssertionError(
@@ -386,19 +492,17 @@ fun ComposeTestRule.getCurrentCaptureMode(): CaptureMode = visitQuickSettings {
     onNodeWithTag(BTN_QUICK_SETTINGS_FOCUS_CAPTURE_MODE).fetchSemanticsNode(
         "Capture mode button is not visible when expected."
     ).let { node ->
-        node.config[SemanticsProperties.ContentDescription].any { description ->
+        node.config[SemanticsProperties.ContentDescription].forEach { description ->
             // check description is one of the capture modes
             when (description) {
-                getResString(R.string.quick_settings_description_capture_mode_standard) ->
+                getResString(CaptureR.string.quick_settings_description_capture_mode_standard) ->
                     return@let CaptureMode.STANDARD
 
-                getResString(R.string.quick_settings_description_capture_mode_image_only) ->
+                getResString(CaptureR.string.quick_settings_description_capture_mode_image_only) ->
                     return@let CaptureMode.IMAGE_ONLY
 
-                getResString(R.string.quick_settings_description_capture_mode_video_only) ->
+                getResString(CaptureR.string.quick_settings_description_capture_mode_video_only) ->
                     return@let CaptureMode.VIDEO_ONLY
-
-                else -> false
             }
         }
         throw (AssertionError("unable to determine capture mode from quick settings"))
@@ -424,15 +528,16 @@ inline fun <T> ComposeTestRule.visitSettingsScreen(
     crossinline block: SettingsScreenScope.() -> T
 ): T {
     var needReturnFromSettings = false
-    onNodeWithTag(SETTINGS_BUTTON).apply {
-        if (isDisplayed()) {
-            performClick()
-            needReturnFromSettings = true
+    if (onNodeWithTag(SETTINGS_TITLE).isNotDisplayed()) {
+        needReturnFromSettings = true
+        visitQuickSettings {
+            searchForQuickSetting(SETTINGS_BUTTON)
+            onNodeWithTag(SETTINGS_BUTTON).performClick()
         }
     }
 
     onNodeWithTag(SETTINGS_TITLE).assertExists(
-        "Settings can only be entered from PreviewScreen or Settings screen"
+        "Settings can only be entered from Quick Settings or Settings screen"
     )
 
     try {
@@ -471,6 +576,7 @@ fun SettingsScreenScope.selectLensFacing(lensFacing: LensFacing) {
                 LensFacing.FRONT -> getResString(
                     SettingsR.string.default_facing_camera_description_front
                 )
+
                 LensFacing.BACK -> getResString(
                     SettingsR.string.default_facing_camera_description_back
                 )
@@ -537,32 +643,77 @@ inline fun <T> SettingsScreenScope.visitSettingDialog(
  * Navigates to quick settings if not already there and perform action from provided block.
  * This will return from quick settings if not already there, or remain on quick settings if there.
  */
-inline fun <T> ComposeTestRule.visitQuickSettings(crossinline block: ComposeTestRule.() -> T): T {
+@CanIgnoreReturnValue
+inline fun <T> ComposeTestRule.visitQuickSettings(
+    settingTagToFind: String? = null,
+    crossinline block: ComposeTestRule.() -> T
+): T {
     var needReturnFromQuickSettings = false
-    onNodeWithContentDescription(R.string.quick_settings_dropdown_closed_description).apply {
+    onNodeWithContentDescription(CaptureR.string.quick_settings_toggle_closed_description).apply {
         if (isDisplayed()) {
             performClick()
             needReturnFromQuickSettings = true
         }
     }
 
-    onNodeWithContentDescription(R.string.quick_settings_dropdown_open_description).assertExists(
-        "Quick settings can only be entered from PreviewScreen or QuickSettings screen"
-    )
-
+    waitUntil(timeoutMillis = DEFAULT_TIMEOUT_MILLIS) {
+        try {
+            onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).isDisplayed()
+        } catch (e: AssertionError) {
+            Log.e(
+                "ComposeTestRuleExt",
+                "Quick settings can only be entered from PreviewScreen or QuickSettings screen"
+            )
+            throw e
+        }
+    }
+    // if we opened quick settings and want to immediately search for a setting
+    settingTagToFind?.let { searchForQuickSetting(it) }
     try {
         return block()
     } finally {
         if (needReturnFromQuickSettings) {
-            onNodeWithContentDescription(R.string.quick_settings_dropdown_open_description)
-                .assertExists()
-                .performClick()
+            val bottomSheetNode = onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET)
+            // Check if the bottom sheet content exists and is visible
+
+            if (bottomSheetNode.isDisplayed()) {
+                // It's visible, so perform the swipe down
+                bottomSheetNode.performTouchInput {
+                    down(center)
+                    swipeDown()
+                    up()
+                }
+
+                // Assert that the sheet is no longer visible (e.g., the text disappears)
+                waitUntil(timeoutMillis = DEFAULT_TIMEOUT_MILLIS) {
+                    onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).isNotDisplayed()
+                }
+            } else {
+                Log.d(
+                    "ComposeTestRuleExt",
+                    "Bottom sheet with tag $QUICK_SETTINGS_BOTTOM_SHEET is not visible. Skipping quick settings closure."
+                )
+            }
 
             waitUntil(timeoutMillis = DEFAULT_TIMEOUT_MILLIS) {
-                onNodeWithTag(QUICK_SETTINGS_BACKGROUND_MAIN).isNotDisplayed()
+                onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).isNotDisplayed()
             }
         }
     }
+}
+
+/**
+ * Scrolls through the quick settings menu for a component that contains the desired tag.
+ *
+ * @throws AssertionError when [settingTestTag] is not found
+ */
+fun ComposeTestRule.searchForQuickSetting(settingTestTag: String) {
+    // scroll if necessary until quick setting is found
+    // if reaches the end and not found, throw an error
+    val scrollableNode = this.onNodeWithTag(QUICK_SETTINGS_SCROLL_CONTAINER)
+    scrollableNode.assertExists()
+    scrollableNode.performScrollToIndex(0)
+    scrollableNode.performScrollToNode(hasTestTag(settingTestTag))
 }
 
 /**
@@ -571,15 +722,14 @@ inline fun <T> ComposeTestRule.visitQuickSettings(crossinline block: ComposeTest
 fun ComposeTestRule.unFocusQuickSetting() {
     // this will click the center of the composable... which may coincide with another composable.
     // so we offset click input out of the way
-    onNodeWithTag(QUICK_SETTINGS_BACKGROUND_FOCUSED)
+    onNodeWithTag(QUICK_SETTINGS_CLOSE_EXPANDED_BUTTON)
         .assertExists()
-        .assertHasClickAction()
-        .performTouchInput { down(centerLeft) }
-        .performTouchInput { up() }
+        .performClick()
 
     this
         .waitUntil(timeoutMillis = 2_000) {
-            onNodeWithTag(QUICK_SETTINGS_BACKGROUND_MAIN).isDisplayed()
+            onNodeWithTag(QUICK_SETTINGS_BOTTOM_SHEET).isDisplayed()
+            onNodeWithTag(QUICK_SETTINGS_CLOSE_EXPANDED_BUTTON).isNotDisplayed()
         }
 }
 
@@ -590,6 +740,8 @@ fun ComposeTestRule.unFocusQuickSetting() {
 // ////////////////////////////
 fun ComposeTestRule.setHdrEnabled(enabled: Boolean) {
     visitQuickSettings {
+        searchForQuickSetting(QUICK_SETTINGS_HDR_BUTTON)
+
         if (isHdrEnabled() != enabled) {
             onNodeWithTag(QUICK_SETTINGS_HDR_BUTTON)
                 .assume(isEnabled()) { "Device does not support HDR." }
@@ -601,6 +753,7 @@ fun ComposeTestRule.setHdrEnabled(enabled: Boolean) {
 
 fun ComposeTestRule.setConcurrentCameraMode(concurrentMode: ConcurrentCameraMode) {
     visitQuickSettings {
+        searchForQuickSetting(QUICK_SETTINGS_CONCURRENT_CAMERA_MODE_BUTTON)
         waitForNodeWithTag(tag = QUICK_SETTINGS_CONCURRENT_CAMERA_MODE_BUTTON)
         onNodeWithTag(QUICK_SETTINGS_CONCURRENT_CAMERA_MODE_BUTTON)
             .assume(isEnabled()) { "Device does not support concurrent camera." }
@@ -615,6 +768,8 @@ fun ComposeTestRule.setConcurrentCameraMode(concurrentMode: ConcurrentCameraMode
 
 fun ComposeTestRule.setCaptureMode(captureMode: CaptureMode) {
     visitQuickSettings {
+        searchForQuickSetting(BTN_QUICK_SETTINGS_FOCUS_CAPTURE_MODE)
+
         waitUntil(timeoutMillis = 1000) {
             onNodeWithTag(BTN_QUICK_SETTINGS_FOCUS_CAPTURE_MODE).isDisplayed()
         }
@@ -648,6 +803,7 @@ fun ComposeTestRule.setCaptureMode(captureMode: CaptureMode) {
 fun ComposeTestRule.setFlashMode(flashMode: FlashMode) {
     visitQuickSettings {
         // Click the flash button to switch to ON
+        searchForQuickSetting(QUICK_SETTINGS_FLASH_BUTTON)
         onNodeWithTag(QUICK_SETTINGS_FLASH_BUTTON)
             .assertExists()
             .assume(isEnabled()) {

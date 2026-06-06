@@ -22,14 +22,15 @@ import androidx.datastore.dataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.google.jetpackcamera.model.CaptureMode
+import com.google.jetpackcamera.model.DarkMode
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.ImageOutputFormat
+import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.settings.DataStoreModule.provideDataStore
 import com.google.jetpackcamera.settings.model.CameraAppSettings
 import com.google.jetpackcamera.settings.model.DEFAULT_CAMERA_APP_SETTINGS
-import com.google.jetpackcamera.settings.model.DarkMode
-import com.google.jetpackcamera.settings.model.DynamicRange
-import com.google.jetpackcamera.settings.model.FlashMode
-import com.google.jetpackcamera.settings.model.ImageOutputFormat
-import com.google.jetpackcamera.settings.model.LensFacing
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +72,10 @@ class LocalSettingsRepositoryInstrumentedTest {
         ) {
             testContext.dataStoreFile("test_jca_settings.pb")
         }
-        repository = LocalSettingsRepository(testDataStore)
+        repository = LocalSettingsRepository(
+            jcaSettings = testDataStore,
+            defaultCaptureModeOverride = CaptureMode.STANDARD
+        )
         advanceUntilIdle()
     }
 
@@ -104,7 +108,7 @@ class LocalSettingsRepositoryInstrumentedTest {
 
         advanceUntilIdle()
         assertThat(initialDarkModeStatus).isNotEqualTo(newDarkModeStatus)
-        assertThat(initialDarkModeStatus).isEqualTo(DarkMode.SYSTEM)
+        assertThat(initialDarkModeStatus).isEqualTo(DarkMode.DARK)
         assertThat(newDarkModeStatus).isEqualTo(DarkMode.LIGHT)
     }
 

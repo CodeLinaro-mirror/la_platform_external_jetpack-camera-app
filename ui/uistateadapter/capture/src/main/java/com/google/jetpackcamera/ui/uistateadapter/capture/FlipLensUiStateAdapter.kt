@@ -15,11 +15,11 @@
  */
 package com.google.jetpackcamera.ui.uistateadapter.capture
 
-import com.example.uistateadapter.Utils
+import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.settings.model.CameraAppSettings
-import com.google.jetpackcamera.settings.model.LensFacing
-import com.google.jetpackcamera.settings.model.SystemConstraints
+import com.google.jetpackcamera.settings.model.CameraSystemConstraints
 import com.google.jetpackcamera.ui.uistate.capture.FlipLensUiState
+import com.google.jetpackcamera.ui.uistateadapter.Utils
 
 private val ORDERED_UI_SUPPORTED_LENS_FACINGS = listOf(
     LensFacing.FRONT,
@@ -27,9 +27,23 @@ private val ORDERED_UI_SUPPORTED_LENS_FACINGS = listOf(
 
 )
 
+/**
+ * Creates a [FlipLensUiState] based on the current camera settings and system constraints.
+ *
+ * This function determines the UI state for the lens flipping control (e.g., front/back camera
+ * button). It gathers the list of all physically available lenses from the system constraints
+ * and combines it with the currently selected lens from the application settings.
+ *
+ * @param cameraAppSettings The current application settings, used to determine the currently
+ * selected [LensFacing].
+ * @param systemConstraints The hardware capabilities of the camera system, used to get the list
+ * of all available lenses on the device.
+ * @return A [FlipLensUiState.Available] object containing the currently selected lens and a list
+ * of all available lenses for the UI to display.
+ */
 fun FlipLensUiState.Companion.from(
     cameraAppSettings: CameraAppSettings,
-    systemConstraints: SystemConstraints
+    systemConstraints: CameraSystemConstraints
 ): FlipLensUiState {
     val supportedLensFacings = systemConstraints.availableLenses.toSet()
     val availableLensFacings =
@@ -40,27 +54,6 @@ fun FlipLensUiState.Companion.from(
 
     return FlipLensUiState.Available(
         selectedLensFacing = cameraAppSettings.cameraLensFacing,
-        availableLensFacings = availableLensFacings
-    )
-}
-
-private fun createFrom(
-    selectedLensFacing: LensFacing,
-    supportedLensFacings: Set<LensFacing>
-): FlipLensUiState {
-    // Ensure we at least support one flash mode
-    check(supportedLensFacings.isNotEmpty()) {
-        "No lens supported."
-    }
-
-    val availableLensFacings =
-        Utils.getSelectableListFromValues(
-            supportedLensFacings,
-            ORDERED_UI_SUPPORTED_LENS_FACINGS
-        )
-
-    return FlipLensUiState.Available(
-        selectedLensFacing = selectedLensFacing,
         availableLensFacings = availableLensFacings
     )
 }

@@ -16,17 +16,95 @@
 package com.google.jetpackcamera.settings.model
 
 import android.util.Range
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.Illuminant
+import com.google.jetpackcamera.model.ImageOutputFormat
+import com.google.jetpackcamera.model.LensFacing
+import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
+import com.google.jetpackcamera.model.TARGET_FPS_15
+import com.google.jetpackcamera.model.TARGET_FPS_30
+import com.google.jetpackcamera.model.TestPattern
+import com.google.jetpackcamera.model.VideoQuality
 
-data class SystemConstraints(
+/**
+ * Represents the overall constraints and capabilities of the camera system on the device.
+ *
+ * This data class aggregates information about available lenses, support for concurrent
+ * camera usage, and detailed constraints for each individual camera lens. It serves as a
+ * central point for querying what features and settings are supported by the device's
+ * camera hardware and software stack.
+ *
+ * @property availableLenses A list of [com.google.jetpackcamera.model.LensFacing] values indicating which camera lenses
+ *                           (e.g., front, back) are available on the device.
+ * @property concurrentCamerasSupported A boolean indicating whether the device supports
+ *                                      operating multiple cameras concurrently.
+ * @property perLensConstraints A map where each key is a [com.google.jetpackcamera.model.LensFacing] value and the
+ *                              corresponding value is a [CameraConstraints] object
+ *                              detailing the specific capabilities and limitations of that lens.
+ */
+data class CameraSystemConstraints(
     val availableLenses: List<LensFacing> = emptyList(),
     val concurrentCamerasSupported: Boolean = false,
     val perLensConstraints: Map<LensFacing, CameraConstraints> = emptyMap()
 )
 
-inline fun <reified T> SystemConstraints.forDevice(
+inline fun <reified T> CameraSystemConstraints.forDevice(
     crossinline constraintSelector: (CameraConstraints) -> Iterable<T>
 ) = perLensConstraints.values.asSequence().flatMap { constraintSelector(it) }.toSet()
 
+/**
+ * Analyzes the camera system constraints to determine supported MIME types for each lens.
+ *
+ * This function iterates through all available lenses and checks their specific [CameraConstraints]
+ * to identify support for common media formats.
+ *
+ * Currently, it identifies:
+ * - `"image/jpeg"`: If the lens supports [ImageOutputFormat.JPEG] in a [StreamConfig.SINGLE_STREAM] setup.
+ * - `"video/mp4"`: If the lens supports at least one [DynamicRange] for video recording.
+ *
+ * @return A [Map] where each key is a [LensFacing] and the value is a [Set] of MIME type strings
+ *         supported by that lens. If a lens has no constraints defined, its set will be empty.
+ */
+fun CameraSystemConstraints.getSupportedMimeTypes(): Map<LensFacing, Set<String>> {
+    val result = mutableMapOf<LensFacing, Set<String>>()
+    for (lensFacing in availableLenses) {
+        val mimeTypes = mutableSetOf<String>()
+        result.put(lensFacing, mimeTypes)
+        val constraints = perLensConstraints[lensFacing] ?: continue
+        constraints.supportedImageFormatsMap[StreamConfig.SINGLE_STREAM]?.let {
+            if (it.contains(
+                    ImageOutputFormat.JPEG
+                )
+            ) {
+                mimeTypes.add("image/jpeg")
+            }
+            if (constraints.supportedDynamicRanges.isNotEmpty()) {
+                mimeTypes.add("video/mp4")
+            }
+        }
+    }
+    return result
+}
+
+/**
+ * Defines the capabilities and limitations for a single camera lens.
+ *
+ * Encapsulates constraints for video and image capture, including stabilization,
+ * frame rates, dynamic ranges, formats, flash, zoom, and test patterns.
+ *
+ * @property supportedStabilizationModes Set of [StabilizationMode] values supported by this lens.
+ * @property supportedFixedFrameRates A set of integers representing fixed frame rates supported for video recording with this lens.
+ * @property supportedDynamicRanges Set of [DynamicRange] values (e.g., SDR, HLG10) this lens can capture.
+ * @property supportedVideoQualitiesMap Map of [DynamicRange] to a list of supported [VideoQuality] settings.
+ * @property supportedImageFormatsMap Map of [StreamConfig] to a set of supported [ImageOutputFormat]s.
+ * @property supportedIlluminants Set of supported [Illuminant] types (e.g., flash unit).
+ * @property supportedFlashModes Set of [FlashMode] values (e.g., ON, OFF, AUTO) supported by this lens.
+ * @property supportedZoomRange Optional [Range] of floats for zoom ratios. Null if zoom is not supported.
+ * @property unsupportedStabilizationFpsMap Map of [StabilizationMode] to a set of frame rates (FPS) that are unsupported with that mode.
+ * @property supportedTestPatterns Set of [TestPattern] values supported by this lens, used for debugging.
+ */
 data class CameraConstraints(
     val supportedStabilizationModes: Set<StabilizationMode>,
     val supportedFixedFrameRates: Set<Int>,
@@ -36,24 +114,18 @@ data class CameraConstraints(
     val supportedIlluminants: Set<Illuminant>,
     val supportedFlashModes: Set<FlashMode>,
     val supportedZoomRange: Range<Float>?,
-    val unsupportedStabilizationFpsMap: Map<StabilizationMode, Set<Int>>
+    val unsupportedStabilizationFpsMap: Map<StabilizationMode, Set<Int>>,
+    val supportedTestPatterns: Set<TestPattern>
 ) {
     val StabilizationMode.unsupportedFpsSet
         get() = unsupportedStabilizationFpsMap[this] ?: emptySet()
-
-    companion object {
-        const val FPS_AUTO = 0
-        const val FPS_15 = 15
-        const val FPS_30 = 30
-        const val FPS_60 = 60
-    }
 }
 
 /**
  * Useful set of constraints for testing
  */
 val TYPICAL_SYSTEM_CONSTRAINTS =
-    SystemConstraints(
+    CameraSystemConstraints(
         availableLenses = listOf(LensFacing.FRONT, LensFacing.BACK),
         concurrentCamerasSupported = false,
         perLensConstraints = buildMap {
@@ -61,7 +133,7 @@ val TYPICAL_SYSTEM_CONSTRAINTS =
                 put(
                     lensFacing,
                     CameraConstraints(
-                        supportedFixedFrameRates = setOf(15, 30),
+                        supportedFixedFrameRates = setOf(TARGET_FPS_15, TARGET_FPS_30),
                         supportedStabilizationModes = setOf(StabilizationMode.OFF),
                         supportedDynamicRanges = setOf(DynamicRange.SDR),
                         supportedImageFormatsMap = mapOf(
@@ -72,7 +144,8 @@ val TYPICAL_SYSTEM_CONSTRAINTS =
                         supportedIlluminants = setOf(Illuminant.FLASH_UNIT),
                         supportedFlashModes = setOf(FlashMode.OFF, FlashMode.ON, FlashMode.AUTO),
                         supportedZoomRange = Range(.5f, 10f),
-                        unsupportedStabilizationFpsMap = emptyMap()
+                        unsupportedStabilizationFpsMap = emptyMap(),
+                        supportedTestPatterns = setOf(TestPattern.Off)
                     )
                 )
             }

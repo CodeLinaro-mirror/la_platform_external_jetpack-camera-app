@@ -15,8 +15,11 @@
  */
 package com.google.jetpackcamera.core.camera
 
+import android.content.Context
+import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
@@ -30,15 +33,20 @@ import androidx.camera.core.UseCaseGroup
 import androidx.camera.video.Quality
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
-import com.google.jetpackcamera.settings.model.DynamicRange
-import com.google.jetpackcamera.settings.model.ImageOutputFormat
-import com.google.jetpackcamera.settings.model.LensFacing
-import com.google.jetpackcamera.settings.model.VideoQuality
-import com.google.jetpackcamera.settings.model.VideoQuality.FHD
-import com.google.jetpackcamera.settings.model.VideoQuality.HD
-import com.google.jetpackcamera.settings.model.VideoQuality.SD
-import com.google.jetpackcamera.settings.model.VideoQuality.UHD
-import com.google.jetpackcamera.settings.model.VideoQuality.UNSPECIFIED
+import com.google.jetpackcamera.core.camera.lowlight.LowLightBoostAvailabilityChecker
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.ImageOutputFormat
+import com.google.jetpackcamera.model.LensFacing
+import com.google.jetpackcamera.model.LowLightBoostAvailability
+import com.google.jetpackcamera.model.TestPattern
+import com.google.jetpackcamera.model.VideoQuality
+import com.google.jetpackcamera.model.VideoQuality.FHD
+import com.google.jetpackcamera.model.VideoQuality.HD
+import com.google.jetpackcamera.model.VideoQuality.SD
+import com.google.jetpackcamera.model.VideoQuality.UHD
+import com.google.jetpackcamera.model.VideoQuality.UNSPECIFIED
+
+private const val TAG = "CameraExt"
 
 val CameraInfo.appLensFacing: LensFacing
     get() = when (this.lensFacing) {
@@ -61,8 +69,8 @@ fun CXDynamicRange.toSupportedAppDynamicRange(): DynamicRange? {
 
 fun DynamicRange.toCXDynamicRange(): CXDynamicRange {
     return when (this) {
-        com.google.jetpackcamera.settings.model.DynamicRange.SDR -> CXDynamicRange.SDR
-        com.google.jetpackcamera.settings.model.DynamicRange.HLG10 -> CXDynamicRange.HLG_10_BIT
+        DynamicRange.SDR -> CXDynamicRange.SDR
+        DynamicRange.HLG10 -> CXDynamicRange.HLG_10_BIT
     }
 }
 
@@ -71,6 +79,16 @@ fun LensFacing.toCameraSelector(): CameraSelector = when (this) {
     LensFacing.BACK -> CameraSelector.DEFAULT_BACK_CAMERA
 }
 
+val CameraInfo.sensorRect: Rect
+    @OptIn(ExperimentalCamera2Interop::class)
+    get() = Camera2CameraInfo.from(this)
+        .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+        .let { sensorRect ->
+            if ("robolectric" == Build.FINGERPRINT && sensorRect == null) {
+                return Rect(0, 0, 4000, 3000)
+            }
+            return requireNotNull(sensorRect) { "Sensor rect not available." }
+        }
 val CameraInfo.sensorLandscapeRatio: Float
     @OptIn(ExperimentalCamera2Interop::class)
     get() = Camera2CameraInfo.from(this)
@@ -135,13 +153,61 @@ val CameraInfo.isOpticalStabilizationSupported: Boolean
             CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON
         ) ?: false
 
-val CameraInfo.isLowLightBoostSupported: Boolean
+@OptIn(ExperimentalCamera2Interop::class)
+suspend fun CameraInfo.getLowLightBoostAvailability(
+    context: Context,
+    availabilityChecker: LowLightBoostAvailabilityChecker?
+): LowLightBoostAvailability {
+    val camera2Info = Camera2CameraInfo.from(this)
+    var llbAeModeSupport = false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        llbAeModeSupport = camera2Info
+            .getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES)
+            ?.contains(
+                CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
+            ) ?: false
+    }
+
+    val llbImplementationAvailable =
+        availabilityChecker?.isImplementationAvailable(this, context) ?: false
+
+    return if (llbAeModeSupport) {
+        if (llbImplementationAvailable) {
+            LowLightBoostAvailability.AE_MODE_AND_CAMERA_EFFECT
+        } else {
+            LowLightBoostAvailability.AE_MODE_ONLY
+        }
+    } else if (llbImplementationAvailable) {
+        LowLightBoostAvailability.CAMERA_EFFECT_ONLY
+    } else {
+        LowLightBoostAvailability.NONE
+    }
+}
+
+val CameraInfo.availableTestPatterns: Set<TestPattern>
     @OptIn(ExperimentalCamera2Interop::class)
-    get() = Camera2CameraInfo.from(this)
-        .getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES)
-        ?.contains(
-            CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
-        ) ?: false
+    get() = buildSet {
+        add(TestPattern.Off)
+        Camera2CameraInfo.from(this@availableTestPatterns)
+            .getCameraCharacteristic(CameraCharacteristics.SENSOR_AVAILABLE_TEST_PATTERN_MODES)
+            ?.forEach { pattern ->
+                when (pattern) {
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_OFF -> TestPattern.Off
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_COLOR_BARS -> TestPattern.ColorBars
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_COLOR_BARS_FADE_TO_GRAY ->
+                        TestPattern.ColorBarsFadeToGray
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_PN9 -> TestPattern.PN9
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_CUSTOM1 -> TestPattern.Custom1
+                    // Use white as a stand-in for any solid color test pattern
+                    CameraMetadata.SENSOR_TEST_PATTERN_MODE_SOLID_COLOR ->
+                        TestPattern.SolidColor.WHITE
+                    else -> {
+                        // Ignore unknown test pattern mode
+                        null
+                    }
+                }?.let { add(it) }
+            }
+    }
 
 fun CameraInfo.filterSupportedFixedFrameRates(desired: Set<Int>): Set<Int> {
     return buildSet {

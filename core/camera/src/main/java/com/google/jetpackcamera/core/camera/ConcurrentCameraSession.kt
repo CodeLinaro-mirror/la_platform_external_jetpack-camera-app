@@ -18,19 +18,23 @@ package com.google.jetpackcamera.core.camera
 import android.annotation.SuppressLint
 import android.os.Build
 import android.util.Log
+import androidx.camera.core.CameraState as CXCameraState
 import androidx.camera.core.CompositionSettings
 import androidx.camera.core.TorchState
 import androidx.lifecycle.asFlow
-import com.google.jetpackcamera.settings.model.CaptureMode
-import com.google.jetpackcamera.settings.model.DynamicRange
-import com.google.jetpackcamera.settings.model.ImageOutputFormat
-import com.google.jetpackcamera.settings.model.StabilizationMode
-import com.google.jetpackcamera.settings.model.VideoQuality
+import com.google.jetpackcamera.model.CaptureMode
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.ImageOutputFormat
+import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.TARGET_FPS_AUTO
+import com.google.jetpackcamera.model.VideoQuality
+import com.google.jetpackcamera.settings.model.CameraConstraints
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,7 +43,8 @@ private const val TAG = "ConcurrentCameraSession"
 context(CameraSessionContext)
 @SuppressLint("RestrictedApi")
 internal suspend fun runConcurrentCameraSession(
-    sessionSettings: PerpetualSessionSettings.ConcurrentCamera
+    sessionSettings: PerpetualSessionSettings.ConcurrentCamera,
+    cameraConstraints: CameraConstraints?
 ) = coroutineScope {
     val primaryLensFacing = sessionSettings.primaryCameraInfo.appLensFacing
     val secondaryLensFacing = sessionSettings.secondaryCameraInfo.appLensFacing
@@ -107,7 +112,10 @@ internal suspend fun runConcurrentCameraSession(
         }
 
         launch {
-            processFocusMeteringEvents(primaryCamera.cameraControl)
+            processFocusMeteringEvents(
+                primaryCamera.cameraInfo,
+                primaryCamera.cameraControl
+            )
         }
 
         launch {
@@ -120,9 +128,31 @@ internal suspend fun runConcurrentCameraSession(
         launch {
             sessionSettings.primaryCameraInfo.torchState.asFlow().collectLatest { torchState ->
                 currentCameraState.update { old ->
-                    old.copy(torchEnabled = torchState == TorchState.ON)
+                    old.copy(isTorchEnabled = torchState == TorchState.ON)
                 }
             }
+        }
+
+        // Update CameraState to reflect when camera is running
+        launch {
+            primaryCamera.cameraInfo.cameraState
+                .asFlow()
+                .filterNotNull()
+                .distinctUntilChanged()
+                .onCompletion {
+                    currentCameraState.update { old ->
+                        old.copy(
+                            isCameraRunning = false
+                        )
+                    }
+                }
+                .collectLatest { cameraState ->
+                    currentCameraState.update { old ->
+                        old.copy(
+                            isCameraRunning = cameraState.type == CXCameraState.Type.OPEN
+                        )
+                    }
+                }
         }
 
         // update cameraState to mirror the current zoomState
@@ -161,9 +191,11 @@ internal suspend fun runConcurrentCameraSession(
         applyDeviceRotation(initialTransientSettings.deviceRotation, useCaseGroup)
         processTransientSettingEvents(
             primaryCamera,
+            cameraConstraints,
             useCaseGroup,
             initialTransientSettings,
-            transientSettings
+            transientSettings,
+            null
         )
     }
 }

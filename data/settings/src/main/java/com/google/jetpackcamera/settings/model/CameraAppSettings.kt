@@ -15,10 +15,24 @@
  */
 package com.google.jetpackcamera.settings.model
 
-const val TARGET_FPS_AUTO = 0
-const val UNLIMITED_VIDEO_DURATION = 0L
-val DEFAULT_HDR_DYNAMIC_RANGE = DynamicRange.HLG10
-val DEFAULT_HDR_IMAGE_OUTPUT = ImageOutputFormat.JPEG_ULTRA_HDR
+import com.google.jetpackcamera.model.AspectRatio
+import com.google.jetpackcamera.model.CaptureMode
+import com.google.jetpackcamera.model.ConcurrentCameraMode
+import com.google.jetpackcamera.model.DarkMode
+import com.google.jetpackcamera.model.DebugSettings
+import com.google.jetpackcamera.model.DeviceRotation
+import com.google.jetpackcamera.model.DynamicRange
+import com.google.jetpackcamera.model.ExternalCaptureMode
+import com.google.jetpackcamera.model.ExternalCaptureMode.Companion.toCaptureMode
+import com.google.jetpackcamera.model.FlashMode
+import com.google.jetpackcamera.model.ImageOutputFormat
+import com.google.jetpackcamera.model.LensFacing
+import com.google.jetpackcamera.model.LowLightBoostPriority
+import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
+import com.google.jetpackcamera.model.TARGET_FPS_AUTO
+import com.google.jetpackcamera.model.UNLIMITED_VIDEO_DURATION
+import com.google.jetpackcamera.model.VideoQuality
 
 /**
  * Data layer representation for settings.
@@ -26,7 +40,7 @@ val DEFAULT_HDR_IMAGE_OUTPUT = ImageOutputFormat.JPEG_ULTRA_HDR
 data class CameraAppSettings(
     val captureMode: CaptureMode = CaptureMode.STANDARD,
     val cameraLensFacing: LensFacing = LensFacing.BACK,
-    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val darkMode: DarkMode = DarkMode.DARK,
     val flashMode: FlashMode = FlashMode.OFF,
     val streamConfig: StreamConfig = StreamConfig.MULTI_STREAM,
     val aspectRatio: AspectRatio = AspectRatio.NINE_SIXTEEN,
@@ -39,10 +53,29 @@ data class CameraAppSettings(
     val audioEnabled: Boolean = true,
     val deviceRotation: DeviceRotation = DeviceRotation.Natural,
     val concurrentCameraMode: ConcurrentCameraMode = ConcurrentCameraMode.OFF,
-    val maxVideoDurationMillis: Long = UNLIMITED_VIDEO_DURATION
+    val maxVideoDurationMillis: Long = UNLIMITED_VIDEO_DURATION,
+    val lowLightBoostPriority: LowLightBoostPriority = LowLightBoostPriority.PRIORITIZE_AE_MODE,
+    val debugSettings: DebugSettings = DebugSettings()
 )
 
-fun SystemConstraints.forCurrentLens(cameraAppSettings: CameraAppSettings): CameraConstraints? =
-    perLensConstraints[cameraAppSettings.cameraLensFacing]
+fun CameraSystemConstraints.forCurrentLens(
+    cameraAppSettings: CameraAppSettings
+): CameraConstraints? = perLensConstraints[cameraAppSettings.cameraLensFacing]
+
+/**
+ * updates the capture mode based on the preview mode
+ */
+fun CameraAppSettings.applyExternalCaptureMode(
+    externalCaptureMode: ExternalCaptureMode
+): CameraAppSettings {
+    val requiredCaptureModeOverride = externalCaptureMode.toCaptureMode()
+    return if (requiredCaptureModeOverride == null ||
+        requiredCaptureModeOverride == this.captureMode
+    ) {
+        this
+    } else {
+        this.copy(captureMode = requiredCaptureModeOverride)
+    }
+}
 
 val DEFAULT_CAMERA_APP_SETTINGS = CameraAppSettings()

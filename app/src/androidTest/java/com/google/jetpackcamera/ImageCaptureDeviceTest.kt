@@ -17,30 +17,29 @@ package com.google.jetpackcamera
 
 import android.app.Activity
 import android.net.Uri
-import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.UiDevice
 import com.google.common.truth.Truth
+import com.google.jetpackcamera.feature.postcapture.ui.VIEWER_POST_CAPTURE_IMAGE
 import com.google.jetpackcamera.ui.components.capture.CAPTURE_BUTTON
 import com.google.jetpackcamera.ui.components.capture.IMAGE_CAPTURE_FAILURE_TAG
 import com.google.jetpackcamera.ui.components.capture.IMAGE_CAPTURE_SUCCESS_TAG
 import com.google.jetpackcamera.ui.components.capture.VIDEO_CAPTURE_EXTERNAL_UNSUPPORTED_TAG
-import com.google.jetpackcamera.utils.APP_START_TIMEOUT_MILLIS
+import com.google.jetpackcamera.utils.CacheParam
 import com.google.jetpackcamera.utils.FILE_PREFIX
 import com.google.jetpackcamera.utils.IMAGE_CAPTURE_TIMEOUT_MILLIS
 import com.google.jetpackcamera.utils.IMAGE_PREFIX
 import com.google.jetpackcamera.utils.MESSAGE_DISAPPEAR_TIMEOUT_MILLIS
+import com.google.jetpackcamera.utils.PICTURES_DIR_PATH
 import com.google.jetpackcamera.utils.TEST_REQUIRED_PERMISSIONS
 import com.google.jetpackcamera.utils.VIDEO_CAPTURE_TIMEOUT_MILLIS
 import com.google.jetpackcamera.utils.VIDEO_PREFIX
@@ -48,16 +47,22 @@ import com.google.jetpackcamera.utils.deleteFilesInDirAfterTimestamp
 import com.google.jetpackcamera.utils.doesFileExist
 import com.google.jetpackcamera.utils.doesMediaExist
 import com.google.jetpackcamera.utils.ensureTagNotAppears
+import com.google.jetpackcamera.utils.expectedNumFiles
 import com.google.jetpackcamera.utils.getMultipleImageCaptureIntent
 import com.google.jetpackcamera.utils.getSingleImageCaptureIntent
 import com.google.jetpackcamera.utils.getTestUri
+import com.google.jetpackcamera.utils.longClickForVideoRecording
 import com.google.jetpackcamera.utils.runMainActivityMediaStoreAutoDeleteScenarioTest
 import com.google.jetpackcamera.utils.runMainActivityScenarioTestForResult
+import com.google.jetpackcamera.utils.waitForCaptureButton
+import com.google.jetpackcamera.utils.waitForNodeWithTag
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(TestParameterInjector::class)
 internal class ImageCaptureDeviceTest {
     // TODO(b/319733374): Return bitmap for external mediastore capture without URI
 
@@ -71,69 +76,68 @@ internal class ImageCaptureDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val uiDevice = UiDevice.getInstance(instrumentation)
 
+    @TestParameter
+    lateinit var cacheParam: CacheParam
+
     @Test
     fun image_capture_button() = runMainActivityMediaStoreAutoDeleteScenarioTest(
         mediaUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        filePrefix = FILE_PREFIX
+        filePrefix = FILE_PREFIX,
+        expectedNumFiles = cacheParam.expectedNumFiles(),
+        extras = cacheParam.extras
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
             .assertExists()
             .performClick()
-        composeTestRule.waitUntil(timeoutMillis = IMAGE_CAPTURE_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(IMAGE_CAPTURE_SUCCESS_TAG).isDisplayed()
-        }
+
+        verifyImageCaptureSuccess()
     }
 
     @Test
     fun image_capture_volumeUp() = runMainActivityMediaStoreAutoDeleteScenarioTest(
         mediaUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        filePrefix = FILE_PREFIX
+        filePrefix = FILE_PREFIX,
+        expectedNumFiles = cacheParam.expectedNumFiles(),
+        extras = cacheParam.extras
+
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
 
         uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP)
 
-        composeTestRule.waitUntil(timeoutMillis = IMAGE_CAPTURE_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(IMAGE_CAPTURE_SUCCESS_TAG).isDisplayed()
-        }
+        verifyImageCaptureSuccess()
     }
 
     @Test
     fun image_capture_volumeDown() = runMainActivityMediaStoreAutoDeleteScenarioTest(
         mediaUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        filePrefix = FILE_PREFIX
+        filePrefix = FILE_PREFIX,
+        expectedNumFiles = cacheParam.expectedNumFiles(),
+        extras = cacheParam.extras
+
     ) {
         // Wait for the capture button to be displayed
-        composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-        }
+        composeTestRule.waitForCaptureButton()
         uiDevice.pressKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN)
 
-        composeTestRule.waitUntil(timeoutMillis = IMAGE_CAPTURE_TIMEOUT_MILLIS) {
-            composeTestRule.onNodeWithTag(IMAGE_CAPTURE_SUCCESS_TAG).isDisplayed()
-        }
+        verifyImageCaptureSuccess()
     }
 
     @Test
     fun image_capture_external() {
         val timeStamp = System.currentTimeMillis()
-        val uri = getTestUri(DIR_PATH, timeStamp, "jpg")
+        val uri = getTestUri(PICTURES_DIR_PATH, timeStamp, "jpg")
         val result =
             runMainActivityScenarioTestForResult(
-                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE)
+                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE),
+                extras = cacheParam.extras
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
                 composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
                     .assertExists()
@@ -145,7 +149,7 @@ internal class ImageCaptureDeviceTest {
         Truth.assertThat(
             doesMediaExist(uri, IMAGE_PREFIX)
         ).isTrue()
-        deleteFilesInDirAfterTimestamp(DIR_PATH, instrumentation, timeStamp)
+        deleteFilesInDirAfterTimestamp(PICTURES_DIR_PATH, instrumentation, timeStamp)
     }
 
     @Test
@@ -153,20 +157,21 @@ internal class ImageCaptureDeviceTest {
         val uri = Uri.parse("asdfasdf")
         val result =
             runMainActivityScenarioTestForResult(
-                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE)
+                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE),
+                extras = cacheParam.extras
+
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
                 composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
                     .assertExists()
                     .performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = IMAGE_CAPTURE_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(IMAGE_CAPTURE_FAILURE_TAG).isDisplayed()
-                }
+                composeTestRule.waitForNodeWithTag(
+                    IMAGE_CAPTURE_FAILURE_TAG,
+                    IMAGE_CAPTURE_TIMEOUT_MILLIS
+                )
                 uiDevice.pressBack()
             }
         Truth.assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
@@ -176,19 +181,17 @@ internal class ImageCaptureDeviceTest {
     @Test
     fun video_capture_during_image_capture_external() {
         val timeStamp = System.currentTimeMillis()
-        val uri = getTestUri(DIR_PATH, timeStamp, "mp4")
+        val uri = getTestUri(PICTURES_DIR_PATH, timeStamp, "mp4")
         val result =
             runMainActivityScenarioTestForResult(
-                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE)
+                getSingleImageCaptureIntent(uri, MediaStore.ACTION_IMAGE_CAPTURE),
+                extras = cacheParam.extras
+
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
 
-                composeTestRule.onNodeWithTag(CAPTURE_BUTTON)
-                    .assertExists()
-                    .performTouchInput { longClick(durationMillis = 3_000) }
+                composeTestRule.longClickForVideoRecording()
 
                 composeTestRule.ensureTagNotAppears(
                     VIDEO_CAPTURE_EXTERNAL_UNSUPPORTED_TAG,
@@ -206,7 +209,7 @@ internal class ImageCaptureDeviceTest {
         val timeStamp = System.currentTimeMillis()
         val uriStrings = arrayListOf<String>()
         for (i in 1..3) {
-            val uri = getTestUri(DIR_PATH, timeStamp + i.toLong(), "jpg")
+            val uri = getTestUri(PICTURES_DIR_PATH, timeStamp + i.toLong(), "jpg")
             uriStrings.add(uri.toString())
         }
         val result =
@@ -214,12 +217,11 @@ internal class ImageCaptureDeviceTest {
                 getMultipleImageCaptureIntent(
                     uriStrings,
                     MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-                )
+                ),
+                extras = cacheParam.extras
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 repeat(2) {
                     clickCaptureAndWaitUntilMessageDisappears(
                         IMAGE_CAPTURE_TIMEOUT_MILLIS,
@@ -234,7 +236,7 @@ internal class ImageCaptureDeviceTest {
                 doesMediaExist(Uri.parse(string), IMAGE_PREFIX)
             ).isTrue()
         }
-        deleteFilesInDirAfterTimestamp(DIR_PATH, instrumentation, timeStamp)
+        deleteFilesInDirAfterTimestamp(PICTURES_DIR_PATH, instrumentation, timeStamp)
     }
 
     @Test
@@ -242,12 +244,12 @@ internal class ImageCaptureDeviceTest {
         val timeStamp = System.currentTimeMillis()
         val result =
             runMainActivityScenarioTestForResult(
-                getMultipleImageCaptureIntent(null, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                getMultipleImageCaptureIntent(null, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+                extras = cacheParam.extras
+
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 repeat(2) {
                     clickCaptureAndWaitUntilMessageDisappears(
                         IMAGE_CAPTURE_TIMEOUT_MILLIS,
@@ -259,19 +261,19 @@ internal class ImageCaptureDeviceTest {
         Truth.assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
         Truth.assertThat(result.resultData.getStringArrayListExtra(MediaStore.EXTRA_OUTPUT)?.size)
             .isEqualTo(2)
-        deleteFilesInDirAfterTimestamp(DIR_PATH, instrumentation, timeStamp)
+        deleteFilesInDirAfterTimestamp(PICTURES_DIR_PATH, instrumentation, timeStamp)
     }
 
     @Test
     fun multipleImageCaptureExternal_withNullUriList_returnsResultCancel() {
         val result =
             runMainActivityScenarioTestForResult(
-                getMultipleImageCaptureIntent(null, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                getMultipleImageCaptureIntent(null, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+                extras = cacheParam.extras
+
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 uiDevice.pressBack()
             }
         Truth.assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
@@ -282,18 +284,18 @@ internal class ImageCaptureDeviceTest {
         val timeStamp = System.currentTimeMillis()
         val uriStrings = arrayListOf<String>()
         uriStrings.add("illegal_uri")
-        uriStrings.add(getTestUri(DIR_PATH, timeStamp, "jpg").toString())
+        uriStrings.add(getTestUri(PICTURES_DIR_PATH, timeStamp, "jpg").toString())
         val result =
             runMainActivityScenarioTestForResult(
                 getMultipleImageCaptureIntent(
                     uriStrings,
                     MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-                )
+                ),
+                extras = cacheParam.extras
+
             ) {
                 // Wait for the capture button to be displayed
-                composeTestRule.waitUntil(timeoutMillis = APP_START_TIMEOUT_MILLIS) {
-                    composeTestRule.onNodeWithTag(CAPTURE_BUTTON).isDisplayed()
-                }
+                composeTestRule.waitForCaptureButton()
                 clickCaptureAndWaitUntilMessageDisappears(
                     IMAGE_CAPTURE_TIMEOUT_MILLIS,
                     IMAGE_CAPTURE_FAILURE_TAG
@@ -304,18 +306,24 @@ internal class ImageCaptureDeviceTest {
         Truth.assertThat(
             doesMediaExist(Uri.parse(uriStrings[1]), IMAGE_PREFIX)
         ).isTrue()
-        deleteFilesInDirAfterTimestamp(DIR_PATH, instrumentation, timeStamp)
+        deleteFilesInDirAfterTimestamp(PICTURES_DIR_PATH, instrumentation, timeStamp)
     }
 
     private fun clickCaptureAndWaitUntilMessageDisappears(msgTimeOut: Long, msgTag: String) {
         clickCapture()
         composeTestRule.waitUntil(timeoutMillis = msgTimeOut) {
-            composeTestRule.onNodeWithTag(msgTag).isDisplayed()
+            composeTestRule.onNodeWithTag(testTag = msgTag, useUnmergedTree = true).isDisplayed()
         }
-        composeTestRule.waitUntil(
-            timeoutMillis = MESSAGE_DISAPPEAR_TIMEOUT_MILLIS
-        ) {
-            composeTestRule.onNodeWithTag(msgTag).isNotDisplayed()
+        val dismissButtonMatcher =
+            hasContentDescription(value = "dismiss", substring = true, ignoreCase = true)
+        composeTestRule.waitUntil(timeoutMillis = msgTimeOut) {
+            composeTestRule.onNode(dismissButtonMatcher, useUnmergedTree = true).isDisplayed()
+        }
+        composeTestRule.onNode(dismissButtonMatcher, useUnmergedTree = true)
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = MESSAGE_DISAPPEAR_TIMEOUT_MILLIS) {
+            val node = composeTestRule.onNodeWithTag(testTag = msgTag, useUnmergedTree = true)
+            node.isNotDisplayed()
         }
     }
 
@@ -325,8 +333,22 @@ internal class ImageCaptureDeviceTest {
             .performClick()
     }
 
-    companion object {
-        val DIR_PATH: String =
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).path
+    private fun verifyImageCaptureSuccess() {
+        when (cacheParam) {
+            CacheParam.NO_CACHE -> {
+                composeTestRule.waitForNodeWithTag(
+                    IMAGE_CAPTURE_SUCCESS_TAG,
+                    IMAGE_CAPTURE_TIMEOUT_MILLIS
+                )
+            }
+
+            CacheParam.WITH_CACHE -> {
+                // navigate to postcapture screen
+                composeTestRule.waitForNodeWithTag(
+                    VIEWER_POST_CAPTURE_IMAGE,
+                    timeoutMillis = VIDEO_CAPTURE_TIMEOUT_MILLIS
+                )
+            }
+        }
     }
 }

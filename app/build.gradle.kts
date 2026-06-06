@@ -61,6 +61,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -70,9 +71,6 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
     }
     packaging {
         resources {
@@ -98,10 +96,6 @@ android {
             }
         }
     }
-
-    kotlinOptions {
-        freeCompilerArgs += "-Xcontext-receivers"
-    }
 }
 
 dependencies {
@@ -115,7 +109,6 @@ dependencies {
 
     // Compose - Material Design 3
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
 
     // Compose - Android Studio Preview support
     implementation(libs.compose.ui.tooling.preview)
@@ -137,7 +130,9 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.rules)
     androidTestImplementation(libs.androidx.uiautomator)
+    androidTestImplementation(libs.camera.lifecycle) // to reset CameraX between tests
     androidTestImplementation(libs.truth)
+    androidTestImplementation(libs.testParameterInjector)
     androidTestImplementation(project(":ui:components:capture"))
     androidTestUtil(libs.androidx.orchestrator)
 
@@ -154,8 +149,9 @@ dependencies {
     // Jetpack Navigation
     implementation(libs.androidx.navigation.compose)
 
-    // Access Settings data
+    // Access settings & model data
     implementation(project(":data:settings"))
+    implementation(project(":core:model"))
 
     // Camera Preview
     implementation(project(":feature:preview"))
@@ -167,6 +163,15 @@ dependencies {
     implementation(project(":feature:permissions"))
     // benchmark
     implementation(libs.androidx.profileinstaller)
+
+    // Desugaring
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // capture components
+    implementation(project(":ui:components:capture"))
+
+    // Low Light implementations
+    implementation(project(":core:camera:low-light-playservices"))
 }
 
 // Allow references to generated code

@@ -15,45 +15,22 @@
  */
 package com.google.jetpackcamera.permissions
 
+import android.Manifest
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import com.google.jetpackcamera.permissions.ui.CAMERA_PERMISSION_BUTTON
 import com.google.jetpackcamera.permissions.ui.RECORD_AUDIO_PERMISSION_BUTTON
 import com.google.jetpackcamera.permissions.ui.WRITE_EXTERNAL_STORAGE_PERMISSION_BUTTON
-
-const val CAMERA_PERMISSION = "android.permission.CAMERA"
-const val AUDIO_RECORD_PERMISSION = "android.permission.RECORD_AUDIO"
-
-const val READ_EXTERNAL_STORAGE_PERMISSION = "android.permission.READ_EXTERNAL_STORAGE"
-const val WRITE_EXTERNAL_STORAGE_PERMISSION = "android.permission.WRITE_EXTERNAL_STORAGE"
 
 /**
  * Helper class storing a permission's relevant UI information
  */
 sealed interface PermissionInfoProvider {
     @Composable
-    fun getPainter(): Painter {
-        val iconResId = getDrawableResId()
-        val iconVector = getImageVector()
-        require((iconResId == null).xor(iconVector == null)) {
-            "UI Item should have exactly one of iconResId or iconVector set."
-        }
-        return iconResId?.let { painterResource(it) }
-            ?: iconVector?.let {
-                rememberVectorPainter(
-                    it
-                )
-            }!! // !! allowed because we've checked null
-    }
+    fun getPainter(): Painter = painterResource(getDrawableResId())
 
     /**
      * @return the String reference for the permission
@@ -65,9 +42,7 @@ sealed interface PermissionInfoProvider {
     fun getTestTag(): String
 
     @DrawableRes
-    fun getDrawableResId(): Int?
-
-    fun getImageVector(): ImageVector?
+    fun getDrawableResId(): Int
 
     @StringRes
     fun getPermissionTitleResId(): Int
@@ -89,15 +64,13 @@ sealed interface PermissionInfoProvider {
 enum class PermissionEnum : PermissionInfoProvider {
 
     CAMERA {
-        override fun getPermission(): String = CAMERA_PERMISSION
+        override fun getPermission(): String = Manifest.permission.CAMERA
 
         override fun isOptional(): Boolean = false
 
         override fun getTestTag(): String = CAMERA_PERMISSION_BUTTON
 
-        override fun getDrawableResId(): Int? = null
-
-        override fun getImageVector(): ImageVector = Icons.Outlined.CameraAlt
+        override fun getDrawableResId(): Int = R.drawable.ic_camera_alt
 
         override fun getPermissionTitleResId(): Int = R.string.camera_permission_screen_title
 
@@ -112,15 +85,13 @@ enum class PermissionEnum : PermissionInfoProvider {
     },
 
     RECORD_AUDIO {
-        override fun getPermission(): String = AUDIO_RECORD_PERMISSION
+        override fun getPermission(): String = Manifest.permission.RECORD_AUDIO
 
         override fun isOptional(): Boolean = true
 
         override fun getTestTag(): String = RECORD_AUDIO_PERMISSION_BUTTON
 
-        override fun getDrawableResId(): Int? = null
-
-        override fun getImageVector(): ImageVector = Icons.Outlined.Mic
+        override fun getDrawableResId(): Int = R.drawable.ic_mic
 
         override fun getPermissionTitleResId(): Int = R.string.microphone_permission_screen_title
 
@@ -134,15 +105,13 @@ enum class PermissionEnum : PermissionInfoProvider {
     },
 
     WRITE_STORAGE {
-        override fun getPermission(): String = WRITE_EXTERNAL_STORAGE_PERMISSION
+        override fun getPermission(): String = Manifest.permission.WRITE_EXTERNAL_STORAGE
 
         override fun isOptional(): Boolean = true
 
         override fun getTestTag(): String = WRITE_EXTERNAL_STORAGE_PERMISSION_BUTTON
 
-        override fun getDrawableResId(): Int? = null
-
-        override fun getImageVector(): ImageVector = Icons.Outlined.CreateNewFolder
+        override fun getDrawableResId(): Int = R.drawable.ic_create_new_folder
 
         override fun getPermissionTitleResId(): Int = R.string.write_storage_permission_screen_title
 
@@ -153,5 +122,11 @@ enum class PermissionEnum : PermissionInfoProvider {
 
         override fun getIconAccessibilityTextResId(): Int =
             R.string.write_storage_permission_accessibility_text
+    };
+
+    companion object {
+        fun fromString(permission: String): PermissionEnum =
+            entries.firstOrNull { it.getPermission() == permission }
+                ?: throw IllegalArgumentException("Unknown permission: $permission")
     }
 }

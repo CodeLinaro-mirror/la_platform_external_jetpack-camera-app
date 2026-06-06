@@ -53,9 +53,6 @@ android {
         buildConfig = true
         compose = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
-    }
 
     kotlinOptions {
         freeCompilerArgs += "-Xcontext-receivers"
@@ -67,10 +64,52 @@ dependencies {
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
 
+    // Accompanist - Permissions
+    implementation(libs.accompanist.permissions)
+
     // Compose - Material Design 3
     implementation(libs.compose.material3)
 
+    // Compose - Android Studio Preview support
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+
+    // Compose - Integration with ViewModels with Navigation and Hilt
+    implementation(libs.hilt.navigation.compose)
+
+    // CameraX
+    implementation(libs.camera.core)
+    implementation(libs.camera.compose)
+
+    // Compose - Testing
+    androidTestImplementation(libs.compose.junit)
+    debugImplementation(libs.compose.test.manifest)
+    // noinspection TestManifestGradleConfiguration: required for release build unit tests
+    testImplementation(libs.compose.test.manifest)
+    testImplementation(libs.compose.junit)
+
+    // Testing
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+    androidTestImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.test.monitor)
+    implementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+
     implementation(project(":ui:uistate"))
+    implementation(project(":ui:uistate:capture"))
+    implementation(project(":ui:controller"))
+    implementation(project(":core:camera"))
+    implementation(project(":core:common"))
+    implementation(project(":data:media"))
+    implementation(project(":core:model"))
+    testImplementation(project(":core:common"))
+    testImplementation(project(":core:camera:testing"))
+    testImplementation(project(":data:settings"))
+
 }
 
 // Allow references to generated code
