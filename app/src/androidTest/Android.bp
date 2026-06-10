@@ -29,6 +29,7 @@ android_test {
         "androidx.compose.ui_ui-test",
         "jetpack-camera-app_core_model",
         "TestParameterInjector",
+        "jetpack-camera-app_ui_debug",
     ],
     sdk_version: "34",
     test_suites: ["general-tests"],

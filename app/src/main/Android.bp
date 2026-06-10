@@ -25,6 +25,7 @@ java_defaults {
         "jetpack-camera-app_feature_settings",
         "jetpack-camera-app_feature_postcapture",
         "jetpack-camera-app_ui_components_capture",
+        "jetpack-camera-app_ui_debug",
     ],
     srcs: [
         "java/**/*.kt",
