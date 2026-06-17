@@ -18,6 +18,7 @@ android_library {
         "jetpack-camera-app_ui_uistateadapter",
         "jetpack-camera-app_ui_uistate_capture",
         "jetpack-camera-app_ui_components_capture",
+        "jetpack-camera-app_core_settings",
     ],
     resource_dirs: [
         "src/main/res",
