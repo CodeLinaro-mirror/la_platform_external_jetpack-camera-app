@@ -6,6 +6,7 @@ android_robolectric_test {
     name: "jetpack-camera-app_core_camera-tests",
     team: "trendy_team_android_camera_innovation_team",
     srcs: ["java/**/*.kt"],
+    associates: ["jetpack-camera-app_core_camera"],
     static_libs: [
         "androidx.test.core",
         "androidx.test.runner",
