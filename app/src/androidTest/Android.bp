@@ -37,7 +37,7 @@ android_test {
     },
     instrumentation_for: "jetpack-camera-app-tests-helper",
     data: [
-        ":jetpack-camera-app-tests-helper",
+        ":jetpack-camera-app",
     ],
     kotlincflags: [
         "-Xcontext-receivers",
