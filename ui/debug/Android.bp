@@ -1,0 +1,32 @@
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+    ],
+}
+
+android_library {
+    name: "jetpack-camera-app_ui_debug",
+    srcs: ["src/main/**/*.kt"],
+    resource_dirs: [
+        "src/main/res",
+    ],
+    static_libs: [
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.material3_material3",
+        "androidx.compose.ui_ui-tooling-preview",
+        "androidx.camera_camera-core",
+        "androidx.activity_activity-compose",
+        "jetpack-camera-app_core_camera",
+        "jetpack-camera-app_core_model",
+        "jetpack-camera-app_core_common",
+        "jetpack-camera-app_data_settings",
+        "jetpack-camera-app_ui_uistate_capture",
+        "jetpack-camera-app_ui_controller",
+    ],
+    sdk_version: "34",
+    min_sdk_version: "23",
+    manifest: "src/main/AndroidManifest.xml",
+    apex_available: [
+        "com.android.mediaprovider",
+    ],
+}
