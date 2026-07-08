@@ -15,7 +15,6 @@ android_test {
         "java/com/google/jetpackcamera/PermissionsTest.kt",
     ],
     static_libs: [
-        "androidx.camera_camera-lifecycle",
         "androidx.test.runner",
         "androidx.test.uiautomator_uiautomator",
         "androidx.test.espresso.core",
@@ -27,9 +26,7 @@ android_test {
         "kotlinx_coroutines_test",
         "androidx.compose.ui_ui-test-junit4",
         "androidx.compose.ui_ui-test",
-        "jetpack-camera-app_core_model",
         "TestParameterInjector",
-        "jetpack-camera-app_ui_debug",
     ],
     sdk_version: "34",
     test_suites: ["general-tests"],
@@ -38,7 +35,7 @@ android_test {
     },
     instrumentation_for: "jetpack-camera-app-tests-helper",
     data: [
-        ":jetpack-camera-app",
+        ":jetpack-camera-app-tests-helper",
     ],
     kotlincflags: [
         "-Xcontext-receivers",

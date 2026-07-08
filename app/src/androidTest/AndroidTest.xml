@@ -16,6 +16,7 @@
 <configuration description="Runs App Test Cases.">
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
+        <option name="test-file-name" value="jetpack-camera-app-tests-helper.apk" />
         <option name="test-file-name" value="jetpack-camera-app.apk" />
         <option name="test-file-name" value="jetpack-camera-app-tests.apk" />
     </target_preparer>

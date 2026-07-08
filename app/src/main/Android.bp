@@ -46,4 +46,7 @@ android_test_helper_app {
     name: "jetpack-camera-app-tests-helper",
     defaults: ["jetpack-camera-app-defaults"],
     test_suites: ["general-tests"],
+    optimize: {
+        enabled: false,
+    },
 }
