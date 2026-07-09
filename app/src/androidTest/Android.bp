@@ -10,9 +10,14 @@ android_test {
     srcs: [
         "java/**/*.kt",
     ],
-    // Test orchestrator not available
+    // Test orchestrator not available / hardware incompatible tests
     exclude_srcs: [
         "java/com/google/jetpackcamera/PermissionsTest.kt",
+        "java/com/google/jetpackcamera/ConcurrentCameraTest.kt",
+        "java/com/google/jetpackcamera/FlashDeviceTest.kt",
+        "java/com/google/jetpackcamera/ImageCaptureDeviceTest.kt",
+        "java/com/google/jetpackcamera/PostCaptureTest.kt",
+        "java/com/google/jetpackcamera/VideoRecordingDeviceTest.kt",
     ],
     static_libs: [
         "androidx.test.runner",
