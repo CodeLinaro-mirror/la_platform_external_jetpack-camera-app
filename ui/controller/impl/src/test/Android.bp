@@ -17,6 +17,7 @@ android_robolectric_test {
         "jetpack-camera-app_core_camera_testing",
         "jetpack-camera-app_data_settings",
         "jetpack-camera-app_ui_controller_impl",
+        "jetpack-camera-app_core_settings",
     ],
     instrumentation_for: "jetpack-camera-app",
 }

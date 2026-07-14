@@ -26,6 +26,10 @@ java_defaults {
         "jetpack-camera-app_feature_postcapture",
         "jetpack-camera-app_ui_components_capture",
         "jetpack-camera-app_ui_debug",
+        "jetpack-camera-app_ui_uistate",
+        "jetpack-camera-app_core_settings",
+        "jetpack-camera-app_core_settings_datastore_prefs",
+        "androidx.datastore_datastore-preferences",
     ],
     srcs: [
         "java/**/*.kt",

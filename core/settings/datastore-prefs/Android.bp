@@ -1,0 +1,23 @@
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+    ],
+}
+
+android_library {
+    name: "jetpack-camera-app_core_settings_datastore_prefs",
+    srcs: ["src/main/**/*.kt"],
+    static_libs: [
+        "kotlinx-coroutines-core",
+        "androidx.datastore_datastore-preferences",
+        "jetpack-camera-app_core_model",
+        "jetpack-camera-app_core_common",
+        "jetpack-camera-app_core_settings",
+    ],
+    sdk_version: "34",
+    min_sdk_version: "23",
+    manifest: "src/main/AndroidManifest.xml",
+    apex_available: [
+        "com.android.mediaprovider",
+    ],
+}
