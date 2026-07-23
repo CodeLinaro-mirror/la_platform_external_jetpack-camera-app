@@ -147,7 +147,7 @@ class BackgroundDeviceTest {
         // Wait for the capture button to be displayed
         composeTestRule.waitForCaptureButton()
 
-        composeTestRule.visitSettingsScreen {
+        val unused = composeTestRule.visitSettingsScreen {
             visitSettingDialog(
                 settingTestTag = BTN_OPEN_DIALOG_SETTING_STREAM_CONFIG_TAG,
                 dialogTestTag = BTN_DIALOG_STREAM_CONFIG_OPTION_SINGLE_STREAM_TAG,

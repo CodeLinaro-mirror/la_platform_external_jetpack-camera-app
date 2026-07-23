@@ -77,7 +77,7 @@ class ConcurrentCameraTest {
     fun concurrentCameraMode_canBeEnabled() = runConcurrentCameraScenarioTest {
         with(composeTestRule) {
             // Visit settings, enable it, and assert it is ON in settings
-            visitSettingsScreen {
+            val unused = visitSettingsScreen {
                 setConcurrentCameraModeInSettings(ConcurrentCameraMode.DUAL)
                 onNodeWithTag(BTN_SWITCH_SETTING_CONCURRENT_CAMERA_TAG)
                     .assertExists()
@@ -94,7 +94,7 @@ class ConcurrentCameraTest {
     fun concurrentCameraMode_whenEnabled_canBeDisabled() = runConcurrentCameraScenarioTest {
         with(composeTestRule) {
             // Visit settings, toggle it on, then off, and assert off.
-            visitSettingsScreen {
+            val unused = visitSettingsScreen {
                 setConcurrentCameraModeInSettings(ConcurrentCameraMode.DUAL)
                 setConcurrentCameraModeInSettings(ConcurrentCameraMode.OFF)
                 onNodeWithTag(BTN_SWITCH_SETTING_CONCURRENT_CAMERA_TAG)
@@ -145,7 +145,7 @@ class ConcurrentCameraTest {
         runConcurrentCameraScenarioTest {
             with(composeTestRule) {
                 // Visit settings, toggle concurrent camera, and assert stream config is disabled
-                visitSettingsScreen {
+                val unused = visitSettingsScreen {
                     setConcurrentCameraModeInSettings(ConcurrentCameraMode.DUAL)
                     onNodeWithTag(BTN_OPEN_DIALOG_SETTING_STREAM_CONFIG_TAG)
                         .assertExists()
@@ -182,7 +182,7 @@ class ConcurrentCameraTest {
         runConcurrentCameraScenarioTest {
             with(composeTestRule) {
                 // Visit settings, enable concurrent camera, and assert other settings are disabled
-                visitSettingsScreen {
+                val unused = visitSettingsScreen {
                     setConcurrentCameraModeInSettings(ConcurrentCameraMode.DUAL)
 
                     // 1. Assert Stream Config is disabled
@@ -248,7 +248,7 @@ class ConcurrentCameraTest {
             // Navigate to settings screen to check if concurrent camera is supported/enabled
             var isSupported = false
             var isDeviceUnsupported = false
-            composeTestRule.visitSettingsScreen {
+            val unused = composeTestRule.visitSettingsScreen {
                 onNodeWithTag(BTN_SWITCH_SETTING_CONCURRENT_CAMERA_TAG)
                     .assertExists()
                     .apply {

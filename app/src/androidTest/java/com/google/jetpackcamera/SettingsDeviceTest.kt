@@ -106,7 +106,7 @@ class SettingsDeviceTest(private val lensFacing: LensFacing) {
         // Wait for the capture button to be displayed
         composeTestRule.waitForCaptureButton()
 
-        composeTestRule.visitSettingsScreen {
+        val unused = composeTestRule.visitSettingsScreen {
             // Ensure appropriate lens facing is selected
             selectLensFacing(lensFacing)
 
