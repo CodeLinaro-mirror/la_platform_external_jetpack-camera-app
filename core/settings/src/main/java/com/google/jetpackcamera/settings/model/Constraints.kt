@@ -16,14 +16,13 @@
 package com.google.jetpackcamera.settings.model
 
 import android.util.Range
-import com.google.jetpackcamera.model.CameraEffectId
-import com.google.jetpackcamera.model.CameraEffectTarget
 import com.google.jetpackcamera.model.DynamicRange
 import com.google.jetpackcamera.model.FlashMode
 import com.google.jetpackcamera.model.Illuminant
 import com.google.jetpackcamera.model.ImageOutputFormat
 import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
 import com.google.jetpackcamera.model.TARGET_FPS_15
 import com.google.jetpackcamera.model.TARGET_FPS_30
 import com.google.jetpackcamera.model.TestPattern
@@ -74,7 +73,7 @@ fun CameraSystemConstraints.getSupportedMimeTypes(): Map<LensFacing, Set<String>
         val mimeTypes = mutableSetOf<String>()
         result.put(lensFacing, mimeTypes)
         val constraints = perLensConstraints[lensFacing] ?: continue
-        constraints.supportedImageFormatsMap[true]?.let {
+        constraints.supportedImageFormatsMap[StreamConfig.SINGLE_STREAM]?.let {
             if (it.contains(
                     ImageOutputFormat.JPEG
                 )
@@ -111,9 +110,7 @@ data class CameraConstraints(
     val supportedFixedFrameRates: Set<Int>,
     val supportedDynamicRanges: Set<DynamicRange>,
     val supportedVideoQualitiesMap: Map<DynamicRange, List<VideoQuality>>,
-    val supportedImageFormatsMap: Map<Boolean, Set<ImageOutputFormat>>,
-    val supportedEffects: Set<CameraEffectId> = emptySet(),
-    val effectTargetsMap: Map<CameraEffectId, Set<CameraEffectTarget>> = emptyMap(),
+    val supportedImageFormatsMap: Map<StreamConfig, Set<ImageOutputFormat>>,
     val supportedIlluminants: Set<Illuminant>,
     val supportedFlashModes: Set<FlashMode>,
     val supportedZoomRange: Range<Float>?,
@@ -140,10 +137,9 @@ val TYPICAL_SYSTEM_CONSTRAINTS =
                         supportedStabilizationModes = setOf(StabilizationMode.OFF),
                         supportedDynamicRanges = setOf(DynamicRange.SDR),
                         supportedImageFormatsMap = mapOf(
-                            Pair(true, setOf(ImageOutputFormat.JPEG)),
-                            Pair(false, setOf(ImageOutputFormat.JPEG))
+                            Pair(StreamConfig.SINGLE_STREAM, setOf(ImageOutputFormat.JPEG)),
+                            Pair(StreamConfig.MULTI_STREAM, setOf(ImageOutputFormat.JPEG))
                         ),
-                        supportedEffects = emptySet(),
                         supportedVideoQualitiesMap = emptyMap(),
                         supportedIlluminants = setOf(Illuminant.FLASH_UNIT),
                         supportedFlashModes = setOf(FlashMode.OFF, FlashMode.ON, FlashMode.AUTO),

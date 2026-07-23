@@ -6,9 +6,6 @@ android_test {
     name: "jetpack-camera-app_feature_settings-tests",
     team: "trendy_team_android_camera_innovation_team",
     srcs: ["java/**/*.kt"],
-    exclude_srcs: [
-        "java/com/google/jetpackcamera/settings/CameraAppSettingsViewModelTest.kt",
-    ],
     static_libs: [
         "androidx.test.runner",
         "androidx.test.ext.junit",
@@ -17,7 +14,6 @@ android_test {
         "androidx.compose.runtime_runtime",
         "androidx.compose.ui_ui-test-junit4",
         "jetpack-camera-app_feature_settings",
-        "jetpack-camera-app_core_camera_effects_single-stream",
         "jetpack-camera-app_core_settings_datastore_prefs",
         "jetpack-camera-app_core_settings_datastore_prefs_testing",
         "androidx.datastore_datastore-preferences",

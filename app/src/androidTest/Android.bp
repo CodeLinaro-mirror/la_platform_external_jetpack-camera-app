@@ -13,7 +13,6 @@ android_test {
     // Test orchestrator not available / hardware incompatible tests
     exclude_srcs: [
         "java/com/google/jetpackcamera/PermissionsTest.kt",
-        "java/com/google/jetpackcamera/CameraEffectDeviceTest.kt",
         "java/com/google/jetpackcamera/ConcurrentCameraTest.kt",
         "java/com/google/jetpackcamera/FlashDeviceTest.kt",
         "java/com/google/jetpackcamera/ImageCaptureDeviceTest.kt",
