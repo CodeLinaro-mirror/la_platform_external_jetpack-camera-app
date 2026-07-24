@@ -39,16 +39,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.google.jetpackcamera.model.AspectRatio
-import com.google.jetpackcamera.model.CameraEffectId
 import com.google.jetpackcamera.model.ConcurrentCameraMode
 import com.google.jetpackcamera.model.DarkMode
 import com.google.jetpackcamera.model.FlashMode
 import com.google.jetpackcamera.model.LensFacing
 import com.google.jetpackcamera.model.LowLightBoostPriority
 import com.google.jetpackcamera.model.StabilizationMode
+import com.google.jetpackcamera.model.StreamConfig
 import com.google.jetpackcamera.model.VideoQuality
 import com.google.jetpackcamera.settings.ui.AspectRatioSetting
-import com.google.jetpackcamera.settings.ui.CameraEffectSetting
 import com.google.jetpackcamera.settings.ui.ConcurrentCameraSetting
 import com.google.jetpackcamera.settings.ui.DarkModeSetting
 import com.google.jetpackcamera.settings.ui.DefaultCameraFacing
@@ -60,6 +59,7 @@ import com.google.jetpackcamera.settings.ui.SETTINGS_TITLE
 import com.google.jetpackcamera.settings.ui.SectionHeader
 import com.google.jetpackcamera.settings.ui.SettingsPageHeader
 import com.google.jetpackcamera.settings.ui.StabilizationSetting
+import com.google.jetpackcamera.settings.ui.StreamConfigSetting
 import com.google.jetpackcamera.settings.ui.TargetFpsSetting
 import com.google.jetpackcamera.settings.ui.VersionInfo
 import com.google.jetpackcamera.settings.ui.VideoQualitySetting
@@ -86,7 +86,7 @@ fun SettingsScreen(
         setFlashMode = viewModel::setFlashMode,
         setTargetFrameRate = viewModel::setTargetFrameRate,
         setAspectRatio = viewModel::setAspectRatio,
-        setCameraEffect = viewModel::setCameraEffect,
+        setCaptureMode = viewModel::setStreamConfig,
         setAudio = viewModel::setVideoAudio,
         setStabilizationMode = viewModel::setStabilizationMode,
         setMaxVideoDuration = viewModel::setMaxVideoDuration,
@@ -117,7 +117,7 @@ private fun SettingsScreen(
     setFlashMode: (FlashMode) -> Unit = {},
     setTargetFrameRate: (Int) -> Unit = {},
     setAspectRatio: (AspectRatio) -> Unit = {},
-    setCameraEffect: (CameraEffectId) -> Unit = {},
+    setCaptureMode: (StreamConfig) -> Unit = {},
     setStabilizationMode: (StabilizationMode) -> Unit = {},
     setAudio: (Boolean) -> Unit = {},
     setMaxVideoDuration: (Long) -> Unit = {},
@@ -155,7 +155,7 @@ private fun SettingsScreen(
                     setFlashMode = setFlashMode,
                     setTargetFrameRate = setTargetFrameRate,
                     setAspectRatio = setAspectRatio,
-                    setCameraEffect = setCameraEffect,
+                    setCaptureMode = setCaptureMode,
                     setStabilizationMode = setStabilizationMode,
                     setAudio = setAudio,
                     setMaxVideoDuration = setMaxVideoDuration,
@@ -177,7 +177,7 @@ internal fun SettingsList(
     setFlashMode: (FlashMode) -> Unit = {},
     setTargetFrameRate: (Int) -> Unit = {},
     setAspectRatio: (AspectRatio) -> Unit = {},
-    setCameraEffect: (CameraEffectId) -> Unit = {},
+    setCaptureMode: (StreamConfig) -> Unit = {},
     setLowLightBoostPriority: (LowLightBoostPriority) -> Unit = {},
     setAudio: (Boolean) -> Unit = {},
     setStabilizationMode: (StabilizationMode) -> Unit = {},
@@ -208,9 +208,9 @@ internal fun SettingsList(
         setAspectRatio = setAspectRatio
     )
 
-    CameraEffectSetting(
-        cameraEffectUiState = uiState.cameraEffectUiState,
-        setCameraEffect = setCameraEffect
+    StreamConfigSetting(
+        streamConfigUiState = uiState.streamConfigUiState,
+        setStreamConfig = setCaptureMode
     )
 
     LowLightBoostPrioritySetting(
