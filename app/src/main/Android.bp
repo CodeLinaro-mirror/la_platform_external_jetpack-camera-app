@@ -38,8 +38,8 @@ java_defaults {
     resource_dirs: [
         "res",
     ],
-    sdk_version: "34",
-    min_sdk_version: "23",
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
 }
 
 android_app {

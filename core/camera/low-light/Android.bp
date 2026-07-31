@@ -11,8 +11,8 @@ android_library {
         "hilt_android",
         "androidx.camera_camera-core",
     ],
-    sdk_version: "35",
-    min_sdk_version: "23",
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
     manifest: "src/main/AndroidManifest.xml",
     apex_available: [
         "com.android.mediaprovider",

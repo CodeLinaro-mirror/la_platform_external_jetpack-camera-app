@@ -16,8 +16,8 @@ android_library {
         proguard_flags_files: ["consumer-rules.pro"],
         export_proguard_flags_files: true,
     },
-    sdk_version: "34",
-    min_sdk_version: "23",
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
     manifest: "src/main/AndroidManifest.xml",
     apex_available: [
         "com.android.mediaprovider",

@@ -16,8 +16,8 @@ android_library {
         "androidx.appcompat_appcompat",
         "com.google.android.material_material",
     ],
-    sdk_version: "34",
-    min_sdk_version: "23",
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
     manifest: "src/main/AndroidManifest.xml",
     apex_available: [
         "com.android.mediaprovider",

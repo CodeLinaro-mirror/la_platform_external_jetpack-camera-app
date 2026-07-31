@@ -34,7 +34,7 @@ android_test {
         "androidx.compose.ui_ui-test",
         "TestParameterInjector",
     ],
-    sdk_version: "34",
+    sdk_version: sdk_version,
     test_suites: ["general-tests"],
     optimize: {
         enabled: false,
