@@ -18,6 +18,8 @@ android_library {
         "hilt_android",
         "kotlinx_coroutines_guava",
         "jetpack-camera-app_core_model",
+        "jetpack-camera-app_core_camera",
+        "jetpack-camera-app_core_camera_effects_single-stream",
         "jetpack-camera-app_data_settings",
         "androidx.hilt_hilt-navigation-compose",
         "jetpack-camera-app_core_settings",
