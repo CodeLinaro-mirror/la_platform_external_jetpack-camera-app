@@ -5,6 +5,9 @@ package {
     default_team: "trendy_team_android_camera_innovation_team",
 }
 
+min_sdk_version = "24"
+sdk_version = "36"
+
 filegroup {
     name: "jca_its_test_files",
     srcs: [

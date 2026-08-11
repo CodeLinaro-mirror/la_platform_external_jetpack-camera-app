@@ -23,8 +23,8 @@ android_library {
     resource_dirs: [
         "src/main/res",
     ],
-    sdk_version: "34",
-    min_sdk_version: "23",
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
     manifest: "src/main/AndroidManifest.xml",
     apex_available: [
         "com.android.mediaprovider",

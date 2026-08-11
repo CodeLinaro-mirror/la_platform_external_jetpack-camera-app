@@ -13,12 +13,8 @@ android_test {
     // Test orchestrator not available / hardware incompatible tests
     exclude_srcs: [
         "java/com/google/jetpackcamera/PermissionsTest.kt",
-        "java/com/google/jetpackcamera/CameraEffectDeviceTest.kt",
+        "java/com/google/jetpackcamera/CaptureModeSettingsTest.kt",
         "java/com/google/jetpackcamera/ConcurrentCameraTest.kt",
-        "java/com/google/jetpackcamera/FlashDeviceTest.kt",
-        "java/com/google/jetpackcamera/ImageCaptureDeviceTest.kt",
-        "java/com/google/jetpackcamera/PostCaptureTest.kt",
-        "java/com/google/jetpackcamera/VideoRecordingDeviceTest.kt",
     ],
     static_libs: [
         "androidx.test.runner",
@@ -34,7 +30,7 @@ android_test {
         "androidx.compose.ui_ui-test",
         "TestParameterInjector",
     ],
-    sdk_version: "34",
+    sdk_version: sdk_version,
     test_suites: ["general-tests"],
     optimize: {
         enabled: false,
