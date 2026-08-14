@@ -9,7 +9,6 @@ android_library {
     srcs: ["src/main/**/*.kt"],
     static_libs: [
         "kotlinx-coroutines-core",
-        "hilt_android",
         "jetpack-camera-app_core_model",
     ],
     sdk_version: sdk_version,

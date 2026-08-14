@@ -7,9 +7,7 @@ package {
 android_library {
     name: "jetpack-camera-app_core_camera_postprocess",
     srcs: ["src/main/**/*.kt"],
-    static_libs: [
-        "hilt_android",
-    ],
+
     sdk_version: sdk_version,
     min_sdk_version: min_sdk_version,
     manifest: "src/main/AndroidManifest.xml",
