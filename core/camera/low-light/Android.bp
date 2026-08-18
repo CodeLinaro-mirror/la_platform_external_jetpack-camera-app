@@ -8,7 +8,6 @@ android_library {
     name: "jetpack-camera-app_core_camera_low-light",
     srcs: ["src/main/**/*.kt"],
     static_libs: [
-        "hilt_android",
         "androidx.camera_camera-core",
     ],
     sdk_version: sdk_version,

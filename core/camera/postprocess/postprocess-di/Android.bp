@@ -1,0 +1,19 @@
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+    ],
+}
+
+java_library {
+    name: "jetpack-camera-app_core_camera_postprocess_postprocess-di",
+    srcs: ["src/main/**/*.kt"],
+    static_libs: [
+        "hilt_android",
+        "jetpack-camera-app_core_camera_postprocess",
+    ],
+    sdk_version: sdk_version,
+    min_sdk_version: min_sdk_version,
+    apex_available: [
+        "com.android.mediaprovider",
+    ],
+}
