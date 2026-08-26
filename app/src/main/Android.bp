@@ -52,6 +52,9 @@ java_defaults {
 android_app {
     name: "jetpack-camera-app",
     defaults: ["jetpack-camera-app-defaults"],
+    optimize: {
+        enabled: false,
+    },
 }
 
 android_test_helper_app {
